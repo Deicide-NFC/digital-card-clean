@@ -230,7 +230,7 @@ export async function deleteProfileAction(id: string): Promise<ActionResult> {
   const { data: stillUsed } = await db
     .from("profiles")
     .select("id")
-    .or(`profile_photo.ilike.%/${data.profile_id}/%,company_logo.ilike.%/${data.profile_id}/%`)
+    .or(`profile_photo.ilike.%/${data.profile_id}/%,company_logo.ilike.%/${data.profile_id}/%,background_image.ilike.%/${data.profile_id}/%,payment_info.ilike.%/${data.profile_id}/%`)
     .limit(1);
   if (!stillUsed || stillUsed.length === 0) await removeFolder(db, data.profile_id);
   revalidatePath("/admin", "layout");
@@ -260,6 +260,7 @@ export async function duplicateProfileAction(id: string): Promise<ActionResult> 
     .insert({
       ...rest,
       profile_id: newId,
+      payment_info: null, // never carry account details to a copy
       full_name: `${src.full_name} (copy)`,
       // Disabled until the admin edits it, so a half-finished copy is never public.
       status: "disabled",

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CustomerForm } from "@/components/admin/CustomerForm";
+import { ExtrasPanel } from "@/components/admin/ExtrasPanel";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { getProfileById } from "@/lib/profiles";
 import { formatDateTime } from "@/lib/utils";
@@ -60,6 +61,7 @@ export default async function EditCustomerPage({ params }: { params: { id: strin
       </section>
 
       <CustomerForm mode="edit" initial={profile} />
+      <ExtrasPanel profile={profile} />
     </div>
   );
 }

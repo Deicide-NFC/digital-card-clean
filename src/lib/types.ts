@@ -52,6 +52,8 @@ export interface Profile {
   background: BackgroundStyle;
   button_style: ButtonStyle;
   status: ProfileStatus;
+  background_image?: string | null;
+  payment_info?: string | null;
   created_at: string;
   updated_at: string;
 }

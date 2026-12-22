@@ -34,6 +34,8 @@ import {
 } from "@/lib/links";
 import { BRAND_NAME, TAGLINE } from "@/lib/brand";
 import { TrackedLink } from "./TrackedLink";
+import { PaymentSheet } from "./PaymentSheet";
+import { parsePayments } from "@/lib/payments";
 
 const SOCIAL_ICONS: Record<SocialKey, LucideIcon> = {
   whatsapp: MessageCircle,
@@ -69,14 +71,22 @@ export function ProfileCard({ profile: p, preview = false }: { profile: Profile;
   ].filter(Boolean) as Array<{ key: string; label: string; href: string; Icon: LucideIcon; event: "phone" | "message" | "email" }>;
 
   const socials = socialLinks(p);
+  const payments = parsePayments(p.payment_info);
   const map = mapsHref(p);
   const hasLocation = !!(p.address || p.business_hours || map);
 
   return (
     <main
-      className={`pf pf-bg-${p.background} ${themeClass} ${designClass} min-h-[100dvh]`}
+      className={`pf pf-bg-${p.background} ${themeClass} ${designClass} isolate min-h-[100dvh]`}
       style={profileThemeStyle(p)}
     >
+      {p.background_image && !preview && (
+        <div
+          aria-hidden
+          className="fixed inset-0 -z-10 bg-cover bg-center"
+          style={{ backgroundImage: `linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), color-mix(in srgb, var(--bg) 70%, transparent)), url("${p.background_image}")` }}
+        />
+      )}
       <div className="mx-auto max-w-md pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         {/* Cover + avatar */}
         <header className="pf-rise relative" style={rise(0)}>
@@ -153,6 +163,8 @@ export function ProfileCard({ profile: p, preview = false }: { profile: Profile;
             <UserPlus className="h-5 w-5" aria-hidden />
             Save contact
           </a>
+
+          {payments.length > 0 && <PaymentSheet entries={payments} />}
 
           {quick.length > 0 && (
             <div className={`mt-3 grid gap-3 ${GRID[quick.length]}`}>
