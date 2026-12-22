@@ -436,7 +436,7 @@ export function CustomerForm({ mode, initial }: { mode: "create" | "edit"; initi
         if (hasExtras) {
           try {
             await shrinkExtras(extras);
-            const saved = await saveExtrasAction(res.id, extras);
+            const saved = await saveExtrasAction(res.id!, extras);
             if (!saved.ok) throw new Error(saved.message);
           } catch (err) {
             alert(`Customer created, but the background and payments were not saved: ${err instanceof Error ? err.message : "upload failed"}. Add them on the edit page.`);
