@@ -20,23 +20,23 @@ export default function Home() {
         style={{ background: "radial-gradient(circle, rgba(201,164,92,.45), transparent 68%)" }}
       />
 
-      <div className="relative mx-auto flex min-h-[100dvh] max-w-6xl flex-col px-5 py-6 sm:px-8 sm:py-8">
+      <div className="relative mx-auto flex min-h-[100dvh] max-w-6xl flex-col px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-8">
         <header className="flex items-center justify-between gap-4 border-b border-white/10 pb-5">
           <Link href="/" className="flex items-center gap-3" aria-label={`${BRAND_NAME} home`}>
             <LogoMark className="h-10 w-10" />
-            <span className="font-display text-sm font-semibold tracking-[0.18em] sm:text-base">
+            <span className="font-display text-xs font-semibold tracking-[0.1em] sm:tracking-[0.18em] sm:text-base">
               {BRAND_NAME}
             </span>
           </Link>
           <Link
             href="/admin"
-            className="rounded-full border border-white/15 px-4 py-2 text-sm text-white/70 transition hover:border-[#c9a45c]/70 hover:text-[#e5c783]"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-white/15 px-3 text-xs sm:px-4 sm:text-sm text-white/70 transition hover:border-[#c9a45c]/70 hover:text-[#e5c783]"
           >
             Admin sign in
           </Link>
         </header>
 
-        <section className="grid flex-1 items-center gap-12 py-14 md:grid-cols-[1.08fr_.92fr] md:gap-16 md:py-20">
+        <section className="grid flex-1 items-center gap-10 py-8 md:grid-cols-[1.08fr_.92fr] md:gap-16 md:py-20">
           <div className="max-w-2xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#c9a45c]/35 bg-[#c9a45c]/[0.07] px-3.5 py-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#e5c783] sm:text-xs">
               <span className="h-1.5 w-1.5 rounded-full bg-[#c9a45c]" />
