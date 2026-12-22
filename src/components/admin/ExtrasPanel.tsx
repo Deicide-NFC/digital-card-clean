@@ -18,41 +18,24 @@ async function shrink(file: File, max: number, type: string) {
   return new File([blob], "image", { type });
 }
 
-export function ExtrasPanel({ profile }: { profile: Profile }) {
-  const router = useRouter();
-  const [busy, start] = useTransition();
-  const [msg, setMsg] = useState("");
-  const saved = parsePayments(profile.payment_info);
-  const input = "w-full rounded-xl border border-line px-3 py-2.5 text-sm";
-
-  function submit(ev: React.FormEvent<HTMLFormElement>) {
-    ev.preventDefault();
-    const fd = new FormData(ev.currentTarget);
-    setMsg("");
-    start(async () => {
-      try {
-        for (const [name, value] of Array.from(fd.entries())) {
-          if (!(value instanceof File) || !value.size) continue;
-          const bg = name === "background";
-          fd.set(name, await shrink(value, bg ? 1600 : 800, bg ? "image/jpeg" : "image/png"));
-        }
-        const res = await saveExtrasAction(profile.id, fd);
-        setMsg(res.message);
-        if (res.ok) router.refresh();
-      } catch {
-        setMsg("Upload failed. Try smaller images, or fewer at a time.");
-      }
-    });
+export async function shrinkExtras(fd: FormData) {
+  for (const [name, value] of Array.from(fd.entries())) {
+    if (!(value instanceof File) || !value.size) continue;
+    const bg = name === "background";
+    fd.set(name, await shrink(value, bg ? 1600 : 800, bg ? "image/jpeg" : "image/png"));
   }
+}
 
+export function ExtrasFields({ profile }: { profile?: Profile }) {
+  const saved = parsePayments(profile?.payment_info);
+  const input = "w-full rounded-xl border border-line px-3 py-2.5 text-sm";
   return (
-    <form onSubmit={submit} className="my-6 space-y-4 rounded-2xl border border-line bg-white p-5">
-      <h2 className="font-display text-lg font-semibold">Background and payments</h2>
+    <>
       <label className="block text-sm font-semibold">
-        Background image {profile.background_image ? "(one is set)" : ""}
+        Background image {profile?.background_image ? "(one is set)" : ""}
         <input type="file" name="background" accept="image/*" className="mt-1 block text-sm" />
       </label>
-      {profile.background_image && <label className="block text-sm"><input type="checkbox" name="remove_background" /> Remove background</label>}
+      {profile?.background_image && <label className="block text-sm"><input type="checkbox" name="remove_background" /> Remove background</label>}
       {PAY_METHODS.map(({ key, label }) => {
         const e = saved.find((x) => x.key === key);
         return (
@@ -65,6 +48,35 @@ export function ExtrasPanel({ profile }: { profile: Profile }) {
           </fieldset>
         );
       })}
+    </>
+  );
+}
+
+export function ExtrasPanel({ profile }: { profile: Profile }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  const [msg, setMsg] = useState("");
+
+  function submit(ev: React.FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    const fd = new FormData(ev.currentTarget);
+    setMsg("");
+    start(async () => {
+      try {
+        await shrinkExtras(fd);
+        const res = await saveExtrasAction(profile.id, fd);
+        setMsg(res.message);
+        if (res.ok) router.refresh();
+      } catch {
+        setMsg("Upload failed. Try smaller images, or fewer at a time.");
+      }
+    });
+  }
+
+  return (
+    <form onSubmit={submit} className="my-6 space-y-4 rounded-2xl border border-line bg-white p-5">
+      <h2 className="font-display text-lg font-semibold">Background and payments</h2>
+      <ExtrasFields profile={profile} />
       <button disabled={busy} className="rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save background and payments"}</button>
       <p role="status" className="text-sm">{msg}</p>
     </form>

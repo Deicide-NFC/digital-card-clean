@@ -3,6 +3,9 @@
 import { useRouter } from "next/navigation";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { ExtrasFields, shrinkExtras } from "./ExtrasPanel";
+import { saveExtrasAction } from "@/app/admin/extras-actions";
+import { PAY_METHODS } from "@/lib/payments";
 import { createProfileAction, updateProfileAction } from "@/app/admin/actions";
 import { ProfileCard } from "@/components/profile/ProfileCard";
 import { CopyButton } from "./CopyButton";
@@ -386,6 +389,32 @@ export function CustomerForm({ mode, initial }: { mode: "create" | "edit"; initi
     setBanner(null);
     setErrors({});
 
+    // Background and payment fields (new customers only). Check them before anything is created.
+    const extras = new FormData();
+    let hasExtras = false;
+    if (mode === "create") {
+      const all = new FormData(e.currentTarget as HTMLFormElement);
+      const keys = ["background", ...PAY_METHODS.flatMap(({ key }) => ["on", "bank", "name", "number", "qr"].map((f) => `${key}_${f}`))];
+      for (const k of keys) {
+        const value = all.get(k);
+        if (value !== null) extras.set(k, value);
+      }
+      const filled = (k: string) => {
+        const x = extras.get(k);
+        return x instanceof File ? x.size > 0 : !!x?.trim();
+      };
+      for (const { key, label } of PAY_METHODS) {
+        if (!filled(`${key}_on`)) continue;
+        hasExtras = true;
+        if (!filled(`${key}_name`) || !(filled(`${key}_number`) || filled(`${key}_qr`))) {
+          setBanner({ kind: "error", text: `${label}: add the account name, plus a number or QR.` });
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+      }
+      if (filled("background")) hasExtras = true;
+    }
+
     const fd = new FormData();
     TEXT_KEYS.forEach((k) => fd.set(k, v[k]));
     if (photo) fd.set("photo_file", new File([photo.blob], "photo.jpg", { type: photo.blob.type }));
@@ -404,6 +433,17 @@ export function CustomerForm({ mode, initial }: { mode: "create" | "edit"; initi
         return;
       }
       if (mode === "create") {
+        if (hasExtras) {
+          try {
+            await shrinkExtras(extras);
+            const saved = await saveExtrasAction(res.id, extras);
+            if (!saved.ok) throw new Error(saved.message);
+          } catch (err) {
+            alert(`Customer created, but the background and payments were not saved: ${err instanceof Error ? err.message : "upload failed"}. Add them on the edit page.`);
+            router.push(`/admin/customers/${res.id}/edit`);
+            return;
+          }
+        }
         router.push(`/admin/qr/${res.id}?created=1`);
       } else {
         setBanner({ kind: "success", text: res.message || "Saved." });
@@ -669,6 +709,13 @@ export function CustomerForm({ mode, initial }: { mode: "create" | "edit"; initi
             </Field>
           </div>
         </section>
+
+        {mode === "create" && (
+          <section className="space-y-4 rounded-2xl border border-line bg-white p-5">
+            <h2 className="font-display text-lg font-semibold">Background and payments</h2>
+            <ExtrasFields />
+          </section>
+        )}
 
         <div className="sticky bottom-0 -mx-4 flex items-center gap-3 border-t border-line bg-mist/95 px-4 py-4 backdrop-blur sm:-mx-8 sm:px-8">
           <button
