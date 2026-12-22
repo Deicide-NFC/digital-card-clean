@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.digital_card_clean.twa",
+        "sha256_cert_fingerprints": ["DA:1A:C2:96:6F:11:3C:64:7A:AA:5A:B0:40:FA:BE:65:73:48:3B:E8:A2:BC:02:1A:F4:E9:A4:B8:27:B3:BB:FE"]
+      }
+    }]
