@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import "./globals.css";
 import { BRAND_NAME, TAGLINE } from "@/lib/brand";
+import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 
 const display = Bricolage_Grotesque({
   subsets: ["latin"],
@@ -28,7 +29,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`}>
-      <body className="min-h-screen bg-white font-sans text-ink">{children}</body>
+      <body className="min-h-screen bg-white font-sans text-ink"><ServiceWorkerRegistration />{children}</body>
     </html>
   );
 }
