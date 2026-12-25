@@ -1,5 +1,7 @@
 "use client";
 
+import { BANKS, PAY_METHODS, type PayEntry } from "@/lib/payments";
+
 import { useMemo, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 import { BACKGROUND_OPTIONS, BUTTON_OPTIONS, COLOR_PRESETS, DESIGN_THEME_OPTIONS, THEME_OPTIONS } from "@/lib/theme";
@@ -82,6 +84,8 @@ export default function CardOrderBuilder() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState("");
   const [showPreview, setShowPreview] = useState(false);
+  const [pay, setPay] = useState<PayEntry[]>([]);
+  const editPay = (key: string, field: "bank" | "name" | "number", v: string) => setPay(old => old.map(x => x.key === key ? { ...x, [field]: v } : x));
   const update = (key: keyof Design, value: string) => setD(old => ({ ...old, [key]: value }));
   const profile = useMemo(() => ({
     id: "preview", profile_id: "preview", profile_type: plan, business_name: d.businessName || d.company || null,
@@ -95,8 +99,8 @@ export default function CardOrderBuilder() {
     faq1_question:d.faq1Question||null, faq1_answer:d.faq1Answer||null, faq2_question:d.faq2Question||null,
     faq2_answer:d.faq2Answer||null, faq3_question:d.faq3Question||null, faq3_answer:d.faq3Answer||null,
     theme: d.theme, design_theme:d.designTheme, primary_color:d.primaryColor, background:d.background,
-    button_style:d.buttonStyle, status:"active", created_at:"", updated_at:"",
-  } as unknown as Profile), [plan,d,photo,logo,products]);
+    button_style:d.buttonStyle, status:"active", payment_info:JSON.stringify(pay.filter(p => p.name && p.number)), created_at:"", updated_at:"",
+  } as unknown as Profile), [plan,d,photo,logo,products,pay]);
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setMessage("");
     if (!d.fullName.trim() || !customerEmail.includes("@") || !paymentReference.trim()) { setMessage("Please enter your full name, order email, and payment reference."); return; }
@@ -105,7 +109,7 @@ export default function CardOrderBuilder() {
     try {
       const res = await fetch("/api/card-orders", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
         plan, customerEmail, paymentReference,
-        design: { fullName:d.fullName, title:d.jobTitle, company:d.company || d.businessName, businessName:d.businessName,
+        design: { payments:pay, fullName:d.fullName, title:d.jobTitle, company:d.company || d.businessName, businessName:d.businessName,
           phone:d.phone, email:d.email, website:d.website, facebook:d.facebook, instagram:d.instagram, tiktok:d.tiktok,
           linkedin:d.linkedin, messenger:d.messenger, whatsapp:d.whatsapp, viber:d.viber, bio:d.bio, address:d.address,
           mapsUrl:d.mapsUrl, googleReviewUrl:d.googleReviewUrl, businessHours:d.businessHours,
@@ -133,6 +137,15 @@ export default function CardOrderBuilder() {
     {plan==="business" && <><Section title="6. Business information" description="Optional information shown on a business card.">{textField("Address","address","Business address")}{textField("Map link","mapsUrl","https://maps.google.com/...")}{textField("Google review link","googleReviewUrl","https://...")}<div className="sm:col-span-2"><label className="block"><span className={label}>Business hours</span><textarea className={input} rows={3} value={d.businessHours} onChange={e=>update("businessHours",e.target.value)} placeholder="Mon–Sat, 9 AM–6 PM"/></label></div></Section>
     <Section title="7. Menu / products" description="Add products or services to show in the business preview.">{products.map((p,i)=><div key={i} className="sm:col-span-2 grid gap-3 rounded-xl border border-line p-3 sm:grid-cols-2"><Field title={`Item ${i+1} name`} value={p.name} onChange={v=>setProducts(old=>old.map((x,j)=>i===j?{...x,name:v}:x))} placeholder="Product or service"/><Field title="Price" value={p.price} onChange={v=>setProducts(old=>old.map((x,j)=>i===j?{...x,price:v}:x))} placeholder="₱ price"/><label className="sm:col-span-2 block"><span className={label}>Description</span><textarea className={input} rows={2} value={p.description} onChange={e=>setProducts(old=>old.map((x,j)=>i===j?{...x,description:e.target.value}:x))}/></label><div className="sm:col-span-2"><ImageUpload title="Item photo" image={p.image} onImage={v=>setProducts(old=>old.map((x,j)=>i===j?{...x,image:v}:x))} square/></div><button type="button" className="text-left text-sm font-semibold text-red-600" onClick={()=>setProducts(old=>old.filter((_,j)=>j!==i))}>Remove item</button></div>)}<button type="button" disabled={products.length>=20} onClick={()=>setProducts(old=>[...old,{name:"",description:"",price:"",image:""}])} className="sm:col-span-2 rounded-xl border border-dashed border-line px-4 py-3 text-sm font-bold text-brand disabled:opacity-50">+ Add product or service ({products.length}/20)</button></Section>
     <Section title="8. Frequently asked questions" description="Add up to three questions and answers.">{[1,2,3].map(n=><div key={n} className="sm:col-span-2 grid gap-3 rounded-xl border border-line p-3 sm:grid-cols-2"><Field title={`FAQ ${n} question`} value={d[`faq${n}Question` as keyof Design]} onChange={v=>update(`faq${n}Question` as keyof Design,v)} placeholder="Question"/><Field title="Answer" value={d[`faq${n}Answer` as keyof Design]} onChange={v=>update(`faq${n}Answer` as keyof Design,v)} placeholder="Answer"/></div>)}</Section></>}
+    <Section title="Payment accounts on your card (optional)" description="Let people pay you by GCash, Maya or bank. An account needs both a name and a number to show.">
+      <datalist id="bank-names">{BANKS.map(b => <option key={b} value={b}/>)}</datalist>
+      {PAY_METHODS.map(({key,label: title}) => { const e = pay.find(x => x.key === key); return <div key={key} className="sm:col-span-2 space-y-2">
+        <label className="block text-sm font-semibold"><input type="checkbox" checked={!!e} onChange={ev => setPay(old => ev.target.checked ? [...old,{key,bank:"",name:"",number:""}] : old.filter(x => x.key !== key))}/> Show {title}</label>
+        {e && <>{key.startsWith("bank") && <input className={input} list="bank-names" placeholder="Bank name" maxLength={80} value={e.bank} onChange={ev=>editPay(key,"bank",ev.target.value)}/>}
+          <input className={input} placeholder="Account name" maxLength={80} value={e.name} onChange={ev=>editPay(key,"name",ev.target.value)}/>
+          <input className={input} placeholder="Account or mobile number" maxLength={80} value={e.number} onChange={ev=>editPay(key,"number",ev.target.value)}/></>}
+      </div>; })}
+    </Section>
     <div id="pay" className="scroll-mt-4" /><Section title={`${plan==="business"?"9":"6"}. Payment details`} description={`Amount due: ₱${prices[plan]}. Confirm the recipient name in your bank or e-wallet app before paying.`}><div className="sm:col-span-2 rounded-xl border border-line bg-mist p-4 text-sm text-slate-600">{process.env.NEXT_PUBLIC_QRPH_IMAGE_URL ? <img src={process.env.NEXT_PUBLIC_QRPH_IMAGE_URL} alt="QR payment code" className="mx-auto max-h-64 max-w-full rounded-xl bg-white object-contain"/> : <p>Payment QR is not configured yet. The site administrator must set NEXT_PUBLIC_QRPH_IMAGE_URL in Vercel.</p>}<p className="mt-3 text-center">Scan using your supported bank or e-wallet app. Confirm recipient and amount before paying.</p></div><Field title="Payment reference number *" value={paymentReference} onChange={setPaymentReference} placeholder="Enter your payment reference"/><Field title="Your email for order updates *" value={customerEmail} onChange={setCustomerEmail} placeholder="name@example.com" type="email"/></Section>
     {message && <p role="status" className="rounded-xl border border-line bg-white p-4 text-sm">{message}</p>}
     <button disabled={submitting} type="submit" className="w-full rounded-xl bg-brand px-5 py-4 font-bold text-white hover:bg-brand-dark disabled:opacity-50">{submitting?"Submitting…":`Submit order · ₱${prices[plan]}`}</button>

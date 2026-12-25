@@ -1,5 +1,7 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
+import { setSampleCardAction } from "@/app/admin/sample-actions";
+import { listProfiles } from "@/lib/profiles";
 import { siteUrl } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +9,8 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const user = await requireAdmin();
   const site = siteUrl();
+  const cards = await listProfiles({ status: "active" });
+  const sample = cards.find((c) => (c as { is_sample?: boolean }).is_sample);
   const isLocal = site.includes("localhost");
 
   const checks = [
@@ -35,6 +39,18 @@ export default async function SettingsPage() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-line bg-white p-5 sm:p-6">
+        <h2 className="font-display text-lg font-semibold">Sample card</h2>
+        <p className="mt-1 text-sm text-slate-600">Shown by “Explore a Sample Card” on the home page. Everyone can see its contact and payment details.</p>
+        <form action={setSampleCardAction} className="mt-3 flex flex-wrap gap-3">
+          <select key={sample?.id} name="id" required defaultValue={sample?.id ?? ""} className="min-w-0 flex-1 rounded-xl border border-line px-3 py-2.5 text-sm">
+            <option value="" disabled>Choose a card</option>
+            {cards.map((c) => <option key={c.id} value={c.id}>{c.full_name} ({c.profile_id})</option>)}
+          </select>
+          <button className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white">Save</button>
+        </form>
       </section>
 
       <section className="mt-6 rounded-2xl border border-line bg-white p-5 sm:p-6">

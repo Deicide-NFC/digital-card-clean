@@ -100,6 +100,7 @@ export default async function OrdersPage({ searchParams }: { searchParams?: { vi
                       ["Design theme", design.designTheme], ["Card mode", design.theme],
                       ["Background style", design.background], ["Button style", design.buttonStyle],
                       ["Accent color", design.primaryColor],
+                      ["Payment accounts", Array.isArray(design.payments) ? (design.payments as { key: string; bank?: string; name: string; number: string }[]).map((p) => `${p.bank || p.key}: ${p.name}, ${p.number}`).join(" | ") : ""],
                       ["FAQ 1 question", design.faq1Question], ["FAQ 1 answer", design.faq1Answer],
                       ["FAQ 2 question", design.faq2Question], ["FAQ 2 answer", design.faq2Answer],
                       ["FAQ 3 question", design.faq3Question], ["FAQ 3 answer", design.faq3Answer],

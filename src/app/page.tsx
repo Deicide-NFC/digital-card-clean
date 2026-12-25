@@ -60,7 +60,8 @@ export default function Home() {
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
-                href="/c/charles01"
+                href="/sample"
+                prefetch={false}
                 className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/15 bg-white/[0.03] px-6 py-3 text-sm font-semibold text-white/85 transition hover:border-[#c9a45c]/60 hover:text-[#e5c783]"
               >
                 Explore a Sample Card

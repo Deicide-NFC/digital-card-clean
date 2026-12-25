@@ -260,6 +260,7 @@ export async function duplicateProfileAction(id: string): Promise<ActionResult> 
     .insert({
       ...rest,
       profile_id: newId,
+      is_sample: false,
       payment_info: null, // never carry account details to a copy
       full_name: `${src.full_name} (copy)`,
       // Disabled until the admin edits it, so a half-finished copy is never public.

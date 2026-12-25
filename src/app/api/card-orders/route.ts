@@ -42,6 +42,14 @@ async function saveImage(
 }
 
 export async function POST(request: Request) {
+  if (Number(request.headers.get("content-length") ?? 0) > 4_500_000) {
+    return NextResponse.json({ error: "Images are too large. Please use smaller ones." }, { status: 413 });
+  }
+  // Global cap: at most 20 new orders per 10 minutes.
+  const recent = await createAdminClient().from("card_orders").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 600_000).toISOString());
+  if ((recent.count ?? 0) >= 20) {
+    return NextResponse.json({ error: "We are receiving many orders. Please try again in a few minutes." }, { status: 429 });
+  }
   let body: unknown;
   try {
     body = await request.json();
@@ -129,6 +137,9 @@ export async function POST(request: Request) {
       profilePhoto: profilePhoto.url ?? "",
       companyLogo: companyLogo.url ?? "",
       products,
+      payments: (Array.isArray(design?.payments) ? design.payments.slice(0, 7) : [])
+        .map((p: Record<string, unknown>) => ({ key: text(p?.key, 10), bank: text(p?.bank, 80), name: text(p?.name, 80), number: text(p?.number, 80) }))
+        .filter((p) => /^(gcash|maya|bank[2-5]?)$/.test(p.key) && p.name && p.number),
     };
 
     const { error } = await supabase.from("card_orders").insert({
