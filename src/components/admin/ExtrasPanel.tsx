@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveExtrasAction } from "@/app/admin/extras-actions";
-import { BANKS, PAY_METHODS, parsePayments } from "@/lib/payments";
+import { PAY_METHODS, parsePayments } from "@/lib/payments";
 import type { Profile } from "@/lib/types";
 
 /** Shrink in the browser. QR codes stay PNG so they remain sharp. */
@@ -36,13 +36,12 @@ export function ExtrasFields({ profile }: { profile?: Profile }) {
         <input type="file" name="background" accept="image/*" className="mt-1 block text-sm" />
       </label>
       {profile?.background_image && <label className="block text-sm"><input type="checkbox" name="remove_background" /> Remove background</label>}
-      <datalist id="bank-names">{BANKS.map((b) => <option key={b} value={b} />)}</datalist>
       {PAY_METHODS.map(({ key, label }) => {
         const e = saved.find((x) => x.key === key);
         return (
           <fieldset key={key} className="space-y-2 border-t border-line pt-3">
             <label className="block text-sm font-semibold"><input type="checkbox" name={`${key}_on`} defaultChecked={!!e} /> Show {label}</label>
-            {key.startsWith("bank") && <input name={`${key}_bank`} list="bank-names" placeholder="Bank name, e.g. MariBank or Metrobank" defaultValue={e?.bank} className={input} />}
+            {key === "bank" && <input name="bank_bank" placeholder="Bank name" defaultValue={e?.bank} className={input} />}
             <input name={`${key}_name`} placeholder="Account name" defaultValue={e?.name} className={input} />
             <input name={`${key}_number`} placeholder="Account or mobile number" defaultValue={e?.number} className={input} />
             <label className="block text-sm">QR image {e?.qr ? "(one is set)" : ""}<input type="file" name={`${key}_qr`} accept="image/*" className="mt-1 block text-sm" /></label>

@@ -100,7 +100,6 @@ export default async function OrdersPage({ searchParams }: { searchParams?: { vi
                       ["Design theme", design.designTheme], ["Card mode", design.theme],
                       ["Background style", design.background], ["Button style", design.buttonStyle],
                       ["Accent color", design.primaryColor],
-                      ["Payment accounts", Array.isArray(design.payments) ? (design.payments as { key: string; bank?: string; name: string; number: string }[]).map((p) => `${p.bank || p.key}: ${p.name}, ${p.number}`).join(" | ") : ""],
                       ["FAQ 1 question", design.faq1Question], ["FAQ 1 answer", design.faq1Answer],
                       ["FAQ 2 question", design.faq2Question], ["FAQ 2 answer", design.faq2Answer],
                       ["FAQ 3 question", design.faq3Question], ["FAQ 3 answer", design.faq3Answer],
@@ -116,6 +115,21 @@ export default async function OrdersPage({ searchParams }: { searchParams?: { vi
                         {typeof value === "string" && value ? <a href={value} target="_blank" rel="noreferrer" className="text-sm font-semibold text-brand underline">Open image</a> : <p className="text-sm text-slate-500">No image uploaded</p>}
                       </div>
                     ))}
+                  </div>
+                  <div className="mt-5 border-t border-line pt-4">
+                    <h3 className="text-sm font-bold">Payment methods for the digital profile</h3>
+                    {Array.isArray(design.paymentMethods) && design.paymentMethods.length ? (
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">{design.paymentMethods.map((item, index) => {
+                        const payment = item && typeof item === "object" ? item as Record<string, unknown> : {};
+                        const method = typeof payment.key === "string" ? payment.key.toUpperCase() : "PAYMENT";
+                        return <div key={index} className="rounded-lg border border-line bg-white p-3 text-sm">
+                          <p className="font-semibold">{method}{typeof payment.bank === "string" && payment.bank ? ` · ${payment.bank}` : ""}</p>
+                          <p>{typeof payment.name === "string" ? payment.name : "—"}</p>
+                          <p className="break-all">{typeof payment.number === "string" && payment.number ? payment.number : "No account number"}</p>
+                          {typeof payment.qr === "string" && payment.qr ? <a href={payment.qr} target="_blank" rel="noreferrer" className="mt-1 inline-block font-semibold text-brand underline">Open payment QR</a> : null}
+                        </div>;
+                      })}</div>
+                    ) : <p className="mt-2 text-sm text-slate-500">No payment methods submitted.</p>}
                   </div>
                   <div className="mt-5 border-t border-line pt-4">
                     <h3 className="text-sm font-bold">Products / services</h3>

@@ -1,21 +1,12 @@
-NFC Digital Card – feature/card-order-phase1 update
+NFC Digital Card – customer designer foundation update
 
-Files in this patch:
-- src/app/order/CardOrderBuilder.tsx
-  Makes the Company / personal brand logo upload available for BOTH Personal ID and Business ID orders. The existing API already saves `design.companyLogo` to Supabase Storage and includes its URL in the order design.
-- src/app/admin/(dashboard)/orders/page.tsx
-  Adds Active orders, Completed, and All orders tabs. Marking an order Completed does NOT delete it; it remains in Supabase and appears under Completed. No automatic deletion is introduced.
+This patch adds multiple customer-configurable payment accounts to the digital card order builder, saves payment QR images with the order assets, and displays submitted payment methods in the admin order review.
 
-Apply only to branch: feature/card-order-phase1
-Do not merge/deploy to main/Production unless you choose to.
+It also adds a total request-size limit and honeypot check to the public card-order endpoint, removes the obsolete trial-cleanup cron schedule, and corrects setup documentation to match the migrations actually present in this repository.
 
-Browser-only apply:
-1. Open your GitHub repository and switch to `feature/card-order-phase1`.
-2. Open each listed file and click the pencil (Edit this file).
-3. Replace the entire file contents with the matching file from this ZIP, then commit the changes directly to `feature/card-order-phase1`.
-   For the nested orders page, the path is `src/app/admin/(dashboard)/orders/page.tsx`.
-4. Wait for the Vercel Preview deployment to finish.
-5. Test `/order` with Personal ID and confirm the optional logo uploader appears. Submit a test order only if you want to test storage; uploads use your configured `profile-assets` bucket.
-6. Open `/admin/orders`, mark a test order Completed, save, then select Completed. It should remain visible there.
-
-Note: This patch does not add a delete button or delete any order/assets. Completed orders are retained for your records.
+Important:
+- The preview is for the digital profile only. It does not depict or promise a physical NFC card design.
+- Orders are still manually reviewed and manually published by an administrator.
+- Durable rate limiting/CAPTCHA, guest/member accounts, tracking pages, email notifications, and integrated Business ID order management remain future work.
+- Apply the Supabase migrations listed in README.md only if they have not already been applied.
+- Test in a preview branch before deploying to Production.

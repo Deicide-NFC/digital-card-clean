@@ -17,18 +17,16 @@ NFC card  ->  https://DOMAIN/c/charles01  <-  QR code
 - `profiles` holds every customer. `profile_type` supports Personal ID and Business ID cards. `profile_id` is unique and is the permanent part of the URL.
 - `profile_stats` holds privacy-friendly counters (views, saves, clicks). No IP addresses or device data.
 - Row Level Security is on with no public policies. Browsers can never read tables directly. The server uses the service-role key, and only active profiles are ever rendered publicly.
-- Admin access needs a Supabase login AND an email listed in `ADMIN_EMAILS`. It is checked in middleware, in the admin layout, and inside every server action.
+- Admin access needs a Supabase login AND an email listed in `ADMIN_EMAILS`. The admin layout and server actions enforce access; this repository does not currently include a `middleware.ts`.
 
 ## Project structure
 
 ```
 supabase/schema.sql          Tables, indexes, constraints, RLS, storage bucket
 supabase/seed.sql            3 demo profiles
-middleware.ts                Blocks /admin/* unless signed in as an admin
 src/app/c/[profileId]/       Public card page + /vcard download route
-src/app/order/               Public one-hour card designer and order checkout
-src/app/api/trial/            Temporary trial sessions and private image uploads
-src/app/api/orders/           Order submission and payment-reference intake
+src/app/order/               Public digital card designer and order checkout
+src/app/api/card-orders/     Order submission and payment-reference intake
 src/app/admin/(dashboard)/orders/ Admin card-order and payment review
 src/app/go/[profileId]/[platform]/ Stable redirect URLs for individual social QR codes
 src/app/api/track/           Counter endpoint (no personal data)
@@ -70,29 +68,30 @@ src/lib/                     Validation, vCard builder, link builders, Supabase 
 | `NEXT_PUBLIC_SITE_URL` | yes | Your real domain, no trailing slash. Used for QR codes and card URLs. |
 | `NEXT_PUBLIC_BRAND_NAME` | yes | Name shown in the admin and card footer |
 
-## Existing Supabase database: premium themes update
+## Supabase migrations
 
-If this project is already deployed with an existing Supabase database, run
-`supabase/migrations/20261010_add_premium_design_themes.sql` and `supabase/migrations/20261011_add_business_menu.sql` in **Supabase → SQL Editor**, in that order.
-This adds the premium `design_theme`, `profile_type`, and `business_name` columns without changing
-existing profiles. Existing cards remain personal and use the Classic design by default. The
-Light / Dark / Match phone preference continues to work.
+For a new project, run `supabase/schema.sql` first, then apply the migrations in filename order:
 
-## Card orders, one-hour trials, and QR Ph checkout
+1. `supabase/migrations/20261010_add_premium_design_themes.sql`
+2. `supabase/migrations/20261011_add_business_menu_photos_faqs.sql`
+3. `supabase/migrations/20261023_add_card_orders.sql`
+4. `supabase/migrations/20261222_add_payment_and_background.sql`
 
-1. Run `supabase/migrations/20261021_add_ordering_trials.sql` in Supabase SQL Editor after your existing schema/migrations. This creates private trial uploads, order records, and payment-reference tracking. It does not alter existing profiles.
-2. Add the environment variables in `.env.example` to Vercel. `NEXT_PUBLIC_QRPH_IMAGE_URL` should point to the QR Ph merchant QR image that customers will scan. Until this is configured, the order can be submitted but the checkout screen will explain that payment QR setup is pending.
-3. Set `CRON_SECRET` to a long random secret in Vercel. The included `vercel.json` schedules cleanup hourly; the cleanup route only accepts `Authorization: Bearer <CRON_SECRET>`. On Vercel plans with cron restrictions, confirm the schedule supported by your plan.
-4. Customers can open `/order`, try a design for 60 minutes, upload up to eight JPG/PNG/WebP images (2 MB each), and submit an order. Trial uploads are private; the cleanup route removes expired session files. When an order is submitted, referenced uploads are copied to the private `order-assets` bucket for order processing.
-5. Review orders under `/admin/orders`. Payment references are not automatic proof of payment: check the actual merchant account and mark an order verified only after funds arrive. This version uses a static merchant QR and manual verification; it does not generate per-order dynamic QR codes.
+For an existing project, apply only migrations that have not already been run. The migration history above reflects the files included in this repository. There is no one-hour trial implementation or cleanup cron route in this version.
 
-The preview is a design configurator, not a public live profile. A submitted order is not published automatically. The 3D/360-degree viewer is intentionally not included in this version and remains reserved for Premium ID.
+## Card orders and checkout
+
+Customers can open `/order` to configure a Personal ID or Business ID, preview the digital profile, add contact/social links, choose a design theme, and submit an order for manual payment verification. The designer supports multiple GCash, Maya, and bank-account entries, including optional payment QR images. The physical NFC card appearance is not previewed or promised; the preview represents the digital profile only.
+
+Orders are stored in `public.card_orders` and reviewed under `/admin/orders`. Payment references are not automatic proof of payment: check the actual merchant account and mark an order verified only after funds arrive. The checkout uses the configured QR Ph merchant QR image and manual verification. Submitted designs are not automatically published as public profiles; an administrator must review and create/publish the profile.
+
+The order endpoint applies server-side field checks, per-image size validation, a total request-size limit, and a honeypot field. Production rate limiting and CAPTCHA/bot protection still need a durable provider integration (for example, an edge firewall or Redis-backed limiter) before high-volume public launch.
 
 ## Deploy to Vercel
 
 1. Push this folder to a GitHub repository (`.env.local` is git-ignored).
 2. In Vercel: Add New > Project > import the repo. Framework is detected automatically.
-3. Add all six environment variables above. Set `NEXT_PUBLIC_SITE_URL` to your final domain.
+3. Add the environment variables required by your deployment from `.env.example`. Set `NEXT_PUBLIC_SITE_URL` to your final domain.
 4. Deploy. Then add your domain under Settings > Domains and update DNS as Vercel instructs.
 5. **Before you print or write any card**, make sure `NEXT_PUBLIC_SITE_URL` is your final domain. Redeploy after changing it. QR codes use this value, and NFC cards are written with it.
 
@@ -161,24 +160,12 @@ The schema and code are organised so these can be added without a rewrite:
 - Dependencies were not installed or built in the environment where this code was written. Run `npm install && npm run build` once locally and fix anything your version of Node flags before deploying.
 
 
-## Business menu and ordering
-
-For a Business ID, edit the profile in Admin and use the **Restaurant menu & ordering** field. Add one menu item per line in this format:
-
-```text
-Chicken Inasal | 180 | Served with rice
-Pancit Canton | 150 | Good for one
-Iced Tea | 45 | 16 oz
-```
-
-The item name and numeric price are required; the description is optional. After saving a business profile with at least one valid menu line, its public card shows **Order Now**, which opens `/c/<profile_id>/order`. Customers select quantities and enter their name, phone, pickup/delivery choice, and optional notes. The order is prepared as a message, copied to the clipboard, and the configured Messenger/Facebook contact opens so the customer can paste and send it. Orders are not stored or automatically transmitted by this website; the business must confirm the order in chat.
-
-Before using the menu feature on an existing Supabase project, run `supabase/migrations/20261011_add_business_menu.sql` in the Supabase SQL Editor.
-
-
 ## Business ID product menu and FAQs
 
-- Run `supabase/migrations/20261011_add_business_menu_photos_faqs.sql` once in Supabase SQL Editor after deploying the code.
-- In Admin > Customers > edit a Business ID, use **Restaurant menu & ordering** to add up to 30 products. Each product supports a photo, name, short description, and price. Photos are compressed in the browser and stored in the existing `profile-assets` Supabase Storage bucket when saved.
-- Fill any of the three FAQ question/answer pairs to show them near the bottom of the Business ID. Leave a pair blank to hide it.
-- Customers can choose quantities, enter their contact information, select a needed date and time, choose pickup or delivery, and prepare the order for Messenger. Orders are not automatically submitted or saved to a database; the customer must paste/send the prepared message and the business confirms it in chat.
+- The Business ID editor supports product/service entries with photos, names, descriptions, and prices, plus up to three FAQ pairs.
+- The public Business ID can display its menu and FAQ content. The current profile ordering flow prepares a Messenger message; it is not yet an integrated business order-management system.
+- The migration for these fields is `supabase/migrations/20261011_add_business_menu_photos_faqs.sql`.
+
+## Current limitations and next development work
+
+Customer accounts, customer-facing order tracking, transactional email notifications, downloadable order summaries, full business order management, product categories/variants/availability, appointments, inquiries, promotions, and testimonials are planned enhancements and are not yet implemented in this repository.

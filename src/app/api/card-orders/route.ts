@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const MAX_REQUEST_BYTES = 12 * 1024 * 1024;
+
 const MAX_TEXT = 500;
 const ASSET_BUCKET = "profile-assets";
 const MAX_IMAGE_BYTES = 1_500_000;
@@ -42,17 +44,18 @@ async function saveImage(
 }
 
 export async function POST(request: Request) {
-  if (Number(request.headers.get("content-length") ?? 0) > 4_500_000) {
-    return NextResponse.json({ error: "Images are too large. Please use smaller ones." }, { status: 413 });
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > MAX_REQUEST_BYTES) {
+    return NextResponse.json({ error: "Your submission is too large. Please reduce image sizes and try again." }, { status: 413 });
   }
-  // Global cap: at most 20 new orders per 10 minutes.
-  const recent = await createAdminClient().from("card_orders").select("id", { count: "exact", head: true }).gte("created_at", new Date(Date.now() - 600_000).toISOString());
-  if ((recent.count ?? 0) >= 20) {
-    return NextResponse.json({ error: "We are receiving many orders. Please try again in a few minutes." }, { status: 429 });
-  }
+
   let body: unknown;
   try {
-    body = await request.json();
+    const raw = await request.text();
+    if (Buffer.byteLength(raw, "utf8") > MAX_REQUEST_BYTES) {
+      return NextResponse.json({ error: "Your submission is too large. Please reduce image sizes and try again." }, { status: 413 });
+    }
+    body = JSON.parse(raw);
   } catch {
     return NextResponse.json({ error: "Please submit a valid order form." }, { status: 400 });
   }
@@ -61,6 +64,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid order details." }, { status: 400 });
   }
   const data = body as Record<string, unknown>;
+  // Honeypot field: real customers never see or fill this input.
+  if (text(data.companyWebsite, 200)) {
+    return NextResponse.json({ error: "Invalid submission." }, { status: 400 });
+  }
   const plan = data.plan === "business" ? "business" : data.plan === "personal" ? "personal" : null;
   const expectedPrice = plan === "personal" ? 99 : plan === "business" ? 149 : null;
   const customerEmail = text(data.customerEmail, 254);
@@ -83,6 +90,32 @@ export async function POST(request: Request) {
     if (profilePhoto.error) return NextResponse.json({ error: profilePhoto.error }, { status: 400 });
     const companyLogo = await saveImage(supabase, design?.companyLogo, `order-assets/${orderNumber}/company-logo`);
     if (companyLogo.error) return NextResponse.json({ error: companyLogo.error }, { status: 400 });
+
+    const paymentInput = Array.isArray(design?.paymentMethods) ? design.paymentMethods : [];
+    if (paymentInput.length > 10) {
+      return NextResponse.json({ error: "You can add up to 10 payment accounts." }, { status: 400 });
+    }
+    const rawPayments = paymentInput;
+    const paymentMethods: Array<Record<string, string>> = [];
+    for (let i = 0; i < rawPayments.length; i++) {
+      const item = rawPayments[i];
+      if (!item || typeof item !== "object") continue;
+      const payment = item as Record<string, unknown>;
+      const key = text(payment.key, 12);
+      const name = text(payment.name, 100);
+      const number = text(payment.number, 80);
+      const bank = text(payment.bank, 100);
+      const qrInput = typeof payment.qr === "string" ? payment.qr : "";
+      if (!["gcash", "maya", "bank"].includes(key)) {
+        return NextResponse.json({ error: "One of the payment methods is invalid." }, { status: 400 });
+      }
+      if (!name || (!number && !qrInput)) {
+        return NextResponse.json({ error: "Each payment method needs an account name and an account number or QR code." }, { status: 400 });
+      }
+      const qr = await saveImage(supabase, qrInput, `order-assets/${orderNumber}/payment-${i + 1}`);
+      if (qr.error) return NextResponse.json({ error: qr.error }, { status: 400 });
+      paymentMethods.push({ key, bank, name, number, qr: qr.url ?? "" });
+    }
 
     const rawProducts = Array.isArray(design?.products) ? design.products.slice(0, 20) : [];
     const products: Array<Record<string, unknown>> = [];
@@ -136,10 +169,8 @@ export async function POST(request: Request) {
       primaryColor: color(design?.primaryColor, "#b99a56"),
       profilePhoto: profilePhoto.url ?? "",
       companyLogo: companyLogo.url ?? "",
+      paymentMethods,
       products,
-      payments: (Array.isArray(design?.payments) ? design.payments.slice(0, 7) : [])
-        .map((p: Record<string, unknown>) => ({ key: text(p?.key, 10), bank: text(p?.bank, 80), name: text(p?.name, 80), number: text(p?.number, 80) }))
-        .filter((p) => /^(gcash|maya|bank[2-5]?)$/.test(p.key) && p.name && p.number),
     };
 
     const { error } = await supabase.from("card_orders").insert({
