@@ -175,7 +175,7 @@ export default function CardOrderBuilder() {
         console.error("Order notification email failed:", emailDetail);
       }
 
-      setMessage(`Order submitted: ${data.orderNumber}. Your payment is pending manual verification.${emailSent ? " Admin email notification sent." : " WARNING: Your order is saved, but the admin email notification was not confirmed. Please contact the administrator if urgent."}`);
+      setMessage(`Order submitted: ${data.orderNumber}. Your payment is pending manual verification.${emailSent ? " Admin email notification sent." : ` WARNING: Your order is saved, but the admin email notification was not confirmed. Details: ${emailDetail || "No response detail was returned."}`}`);
     } catch (err) { setMessage(err instanceof Error ? err.message : "Could not submit order."); }
     finally { setSubmitting(false); }
   };
