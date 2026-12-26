@@ -143,15 +143,15 @@ export function ProfileCard({ profile: p, preview = false }: { profile: Profile;
 
         {/* Primary action */}
         <section className="pf-rise px-5 pt-5" style={rise(2)}>
-          {p.profile_type === "business" && p.menu_items?.trim() && (
+          {p.profile_type === "business" && (
             <a
-              href={preview ? "#" : `/c/${p.profile_id}/order`}
+              href={preview ? "#" : `/c/${p.profile_id}/store`}
               onClick={preview ? (e) => e.preventDefault() : undefined}
               className="pf-press mb-3 flex h-14 w-full items-center justify-center gap-2.5 border border-pf-line bg-pf-surface text-[17px] font-bold text-pf-text shadow-sm"
               style={{ borderRadius: "var(--btn-r)" }}
             >
               <ShoppingBag className="h-5 w-5" aria-hidden />
-              Order Now
+              Visit Store
               <ChevronRight className="h-4 w-4" aria-hidden />
             </a>
           )}

@@ -168,4 +168,13 @@ The schema and code are organised so these can be added without a rewrite:
 
 ## Current limitations and next development work
 
-Customer accounts, customer-facing order tracking, transactional email notifications, downloadable order summaries, full business order management, product categories/variants/availability, appointments, inquiries, promotions, and testimonials are planned enhancements and are not yet implemented in this repository.
+Customer accounts, customer-facing order tracking, downloadable order summaries, full business order management, product categories/variants/availability, appointments, inquiries, promotions, and testimonials are planned enhancements and are not yet implemented in this repository.
+
+
+## Order email notifications and business storefront
+
+- After a card order is successfully inserted into `public.card_orders`, the server sends an admin notification through FormSubmit to `nfcdigitalid@gmail.com`. This implementation restores the admin notification only; it does not yet send customer confirmation emails. Email failure does not undo the saved order; the API response includes `emailSent` and an `emailWarning` field.
+- FormSubmit requires the recipient to activate/confirm the form endpoint. On the first live test after this integration is deployed, check `nfcdigitalid@gmail.com` (including Spam) for a FormSubmit activation message and click its activation link. If it is already activated, a new test order should generate the notification.
+- The notification is sent server-to-server through FormSubmit's AJAX endpoint. The customer order remains stored in Supabase even if FormSubmit is unavailable or rejects the submission.
+- Business storefronts now have a separate public route at `/c/<profile_id>/store`. The business profile links to this storefront; it displays the existing profile identity, product/service list, available payment information, contact, location, hours and FAQs. The existing `/order` route remains the order handoff and still prepares a Messenger/Facebook message.
+- This is the first storefront foundation, not the complete business-commerce system. Adaptive business-specific themes, owner dashboards, native checkout, order tracking, inventory/variants, promotions, booking and inquiry management still require separate development and data-model work.
