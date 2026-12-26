@@ -190,8 +190,80 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Order storage is not configured yet. Please contact the administrator." }, { status: 503 });
     }
 
-    // Email notification is sent by the customer's browser after the order is safely stored.
-    return NextResponse.json({ ok: true, orderNumber }, { status: 201 });
+    // Send the admin notification from the server after the order is safely stored.
+    // Email failures never undo or invalidate the saved order.
+    let emailSent = false;
+    let emailError = "";
+    const resendApiKey = process.env.RESEND_API_KEY;
+    const emailTo = process.env.ADMIN_NOTIFICATION_EMAIL || "nfcdigitalid@gmail.com";
+    const emailFrom = process.env.RESEND_FROM_EMAIL || "NFC Digital Card <onboarding@resend.dev>";
+
+    if (!resendApiKey) {
+      emailError = "RESEND_API_KEY is not configured in Vercel.";
+      console.error("Order notification email skipped:", emailError);
+    } else {
+      const escapeHtml = (value: string) => {
+        const entities: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '\"': "&quot;", "'": "&#39;" };
+        return value.replace(/[&<>\"']/g, (char) => entities[char] || char);
+      };
+      const details = [
+        ["Order number", orderNumber],
+        ["Plan", `${plan.toUpperCase()} ID`],
+        ["Price", `₱${expectedPrice}`],
+        ["Customer name", fullName],
+        ["Customer email", customerEmail],
+        ["Payment reference", paymentReference],
+        ["Company / business", company || "—"],
+        ["Phone", text(design?.phone, 40) || "—"],
+        ["Card email", text(design?.email, 254) || "—"],
+        ["Website", text(design?.website, 500) || "—"],
+        ["Facebook", text(design?.facebook, 500) || "—"],
+        ["Instagram", text(design?.instagram, 500) || "—"],
+        ["TikTok", text(design?.tiktok, 500) || "—"],
+        ["Messenger", text(design?.messenger, 500) || "—"],
+        ["Design theme", text(design?.designTheme, 60) || "—"],
+        ["Submitted at", new Date().toISOString()],
+      ];
+      const html = `<div style=\"font-family:Arial,sans-serif;color:#222\"><h2>New NFC Digital Card order</h2><p>A new order has been saved and is awaiting manual payment verification.</p><table cellpadding=\"8\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">${details.map(([label, value]) => `<tr><th align=\"left\" style=\"background:#f3f3f3;border:1px solid #ddd\">${escapeHtml(label)}</th><td style=\"border:1px solid #ddd\">${escapeHtml(value)}</td></tr>`).join("")}</table><p>Review this order in your NFC Digital Card admin dashboard.</p></div>`;
+      const plainText = ["New NFC Digital Card order", "A new order has been saved and is awaiting manual payment verification.", ...details.map(([label, value]) => `${label}: ${value}`), "Review this order in your NFC Digital Card admin dashboard."].join("\n");
+
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            "Content-Type": "application/json",
+            "Idempotency-Key": `nfc-card-order-${orderNumber}`,
+          },
+          body: JSON.stringify({
+            from: emailFrom,
+            to: [emailTo],
+            reply_to: customerEmail,
+            subject: `New ${plan === "personal" ? "Personal ID (₱99)" : "Business ID (₱149)"} order – ${fullName}`,
+            html,
+            text: plainText,
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+        const result = await response.json().catch(() => null);
+        emailSent = response.ok && !!result?.id;
+        if (!emailSent) {
+          emailError = typeof result?.message === "string" ? result.message : `Resend returned HTTP ${response.status}`;
+          console.error("Order notification email was not confirmed:", emailError);
+        }
+      } catch (emailFailure) {
+        emailError = emailFailure instanceof Error ? emailFailure.message : "Resend notification failed";
+        console.error("Order notification email failed:", emailError);
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      orderNumber,
+      emailSent,
+      emailError: emailSent ? undefined : emailError,
+      emailWarning: emailSent ? undefined : "Your order was saved, but the admin email notification was not confirmed.",
+    }, { status: 201 });
   } catch (error) {
     console.error("Card order API error:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: "Order storage is not configured yet. Please contact the administrator." }, { status: 503 });
