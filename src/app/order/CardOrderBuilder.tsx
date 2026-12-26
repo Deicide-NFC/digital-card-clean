@@ -120,7 +120,7 @@ export default function CardOrderBuilder() {
       })});
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not submit order.");
-      setMessage(`Order submitted: ${data.orderNumber}. Your payment is pending manual verification.`);
+      setMessage(`Order submitted: ${data.orderNumber}. Your payment is pending manual verification.${data.emailSent ? " Admin email notification sent." : " WARNING: Admin email notification was not confirmed. The order is saved; please contact the administrator if urgent."}`);
     } catch (err) { setMessage(err instanceof Error ? err.message : "Could not submit order."); }
     finally { setSubmitting(false); }
   };

@@ -75,16 +75,17 @@ async function removeFolder(db: ReturnType<typeof createAdminClient>, profileId:
 
 async function saveMenuItems(db: ReturnType<typeof createAdminClient>, raw: string | null, profileId: string, fd: FormData): Promise<{ value?: string | null; error?: string }> {
   if (!raw) return { value: null };
-  let items: Array<{ name?: string; description?: string; price?: string | number; imageUrl?: string; formIndex?: number }>;
+  let items: Array<{ name?: string; description?: string; price?: string | number; category?: string; variants?: Array<{label?: string; price?: number}>; imageUrl?: string; formIndex?: number }>;
   try { items = JSON.parse(raw); } catch { return { error: "Menu data is invalid. Please review the product list." }; }
-  if (!Array.isArray(items) || items.length > 30) return { error: "The menu can contain up to 30 products." };
+  if (!Array.isArray(items) || items.length > 80) return { error: "The menu can contain up to 80 products." };
   const saved = [];
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     const name = String(item.name || "").trim();
     if (!name) continue;
+    const variants = Array.isArray(item.variants) ? item.variants.slice(0, 20).map(v => ({ label: String(v.label || "").trim().slice(0, 40), price: Number(v.price) })).filter(v => v.label && Number.isFinite(v.price) && v.price >= 0) : [];
     const price = Number(String(item.price ?? "").replace(/[₱,\s]/g, ""));
-    if (!Number.isFinite(price) || price < 0) return { error: `Enter a valid price for ${name}.` };
+    if (!variants.length && (!Number.isFinite(price) || price < 0)) return { error: `Enter a valid price or at least one valid size price for ${name}.` };
     let imageUrl = String(item.imageUrl || "");
     const file = fd.get(`menu_photo_${Number.isInteger(item.formIndex) ? item.formIndex : i}`);
     if (file instanceof File && file.size > 0) {
@@ -96,7 +97,7 @@ async function saveMenuItems(db: ReturnType<typeof createAdminClient>, raw: stri
       if (error) return { error: `Photo upload failed for ${name}: ${error.message}` };
       imageUrl = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
     }
-    saved.push({ name, description: String(item.description || "").trim().slice(0, 240), price, imageUrl });
+    saved.push({ name, description: String(item.description || "").trim().slice(0, 240), category: String(item.category || "Other").trim().slice(0, 40) || "Other", price: variants.length ? Math.min(...variants.map(v => v.price)) : price, variants, imageUrl });
   }
   return { value: saved.length ? JSON.stringify(saved) : null };
 }

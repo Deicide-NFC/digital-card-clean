@@ -8,22 +8,24 @@ import { ArrowLeft, Clock, MapPin, MessageCircle, ShoppingBag, Store } from "luc
 export const dynamic = "force-dynamic";
 
 type Props = { params: { profileId: string } };
-type StoreItem = { name: string; price: string; description: string; imageUrl: string };
+type StoreItem = { name: string; price: string; category: string; variants: { label: string; price: number }[]; description: string; imageUrl: string };
 
 function readItems(raw?: string | null): StoreItem[] {
   try {
     const parsed = JSON.parse(raw || "[]");
-    if (Array.isArray(parsed)) return parsed.slice(0, 30).map((item) => ({
+    if (Array.isArray(parsed)) return parsed.slice(0, 80).map((item) => ({
       name: String(item?.name || "").trim(),
       price: String(item?.price ?? "").trim(),
+      category: String(item?.category || "Other").trim() || "Other",
+      variants: Array.isArray(item?.variants) ? item.variants.slice(0,20).map((v:any) => ({label:String(v.label || v.size || "").trim(),price:Number(v.price)})).filter((v:any) => v.label && Number.isFinite(v.price)) : [],
       description: String(item?.description || "").trim(),
       imageUrl: String(item?.imageUrl || "").trim(),
     })).filter((item) => item.name);
   } catch {
     return (raw || "").split(/\r?\n/).map((line) => {
       const [name = "", price = "", description = ""] = line.split("|");
-      return { name: name.trim(), price: price.trim(), description: description.trim(), imageUrl: "" };
-    }).filter((item) => item.name).slice(0, 30);
+      return { name: name.trim(), price: price.trim(), category: "Other", variants: [], description: description.trim(), imageUrl: "" };
+    }).filter((item) => item.name).slice(0, 80);
   }
   return [];
 }
@@ -71,17 +73,22 @@ export default async function BusinessStorePage({ params }: Props) {
               <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">What we offer</p><h2 className="mt-1 text-3xl font-bold">Products & services</h2></div>
               <a href={`/c/${p.profile_id}/order`} className="text-sm font-bold text-amber-800 underline underline-offset-4">View order page</a>
             </div>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((item, index) => (
+            <div className="space-y-9">
+              {Object.entries(items.reduce<Record<string, StoreItem[]>>((groups, item) => { (groups[item.category || "Other"] ||= []).push(item); return groups; }, {})).map(([category, categoryItems]) => <section key={category}>
+                <h3 className="mb-4 border-b border-slate-200 pb-2 text-xl font-bold">{category}</h3>
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {categoryItems.map((item, index) => (
                 <article key={`${item.name}-${index}`} className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
                   {item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="h-52 w-full object-cover" /> : <div className="flex h-40 items-center justify-center bg-gradient-to-br from-stone-100 to-amber-50"><Store className="h-10 w-10 text-amber-700/50" /></div>}
                   <div className="p-5">
                     <h3 className="text-lg font-bold">{item.name}</h3>
                     {item.description && <p className="mt-2 min-h-10 text-sm leading-relaxed text-slate-600">{item.description}</p>}
-                    {item.price && <p className="mt-4 text-lg font-bold text-amber-800">{item.price.startsWith("₱") ? item.price : `₱${item.price}`}</p>}
+                    {(item.variants.length > 0 || item.price) && <p className="mt-4 text-lg font-bold text-amber-800">{item.variants.length ? `₱${Math.min(...item.variants.map(v=>v.price)).toLocaleString("en-PH")} – ₱${Math.max(...item.variants.map(v=>v.price)).toLocaleString("en-PH")}` : (item.price.startsWith("₱") ? item.price : `₱${item.price}`)}</p>}
                   </div>
                 </article>
               ))}
+                </div>
+              </section>)}
             </div>
             <div className="mt-8 text-center"><a href={`/c/${p.profile_id}/order`} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-6 py-3 font-bold text-white hover:bg-slate-700"><ShoppingBag className="h-4 w-4" /> Start an order</a></div>
           </section>

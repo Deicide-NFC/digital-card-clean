@@ -117,7 +117,7 @@ export async function POST(request: Request) {
       paymentMethods.push({ key, bank, name, number, qr: qr.url ?? "" });
     }
 
-    const rawProducts = Array.isArray(design?.products) ? design.products.slice(0, 20) : [];
+    const rawProducts = Array.isArray(design?.products) ? design.products.slice(0, 80) : [];
     const products: Array<Record<string, unknown>> = [];
     for (let i = 0; i < rawProducts.length; i++) {
       const item = rawProducts[i];
@@ -131,6 +131,8 @@ export async function POST(request: Request) {
         name,
         description: text(product.description, 500),
         price: text(product.price, 40),
+        category: text(product.category, 40) || "Other",
+        variants: Array.isArray(product.variants) ? product.variants.slice(0, 20).map((v: any) => ({ label: text(v?.label, 40), price: Number(v?.price) })).filter((v: any) => v.label && Number.isFinite(v.price) && v.price >= 0) : [],
         imageUrl: image.url ?? "",
       });
     }
@@ -217,7 +219,8 @@ export async function POST(request: Request) {
           `Design theme: ${text(design?.designTheme, 60) || "—"}`,
           `Submitted at: ${new Date().toISOString()}`,
           `Review this order in your NFC Digital Card admin dashboard.`,
-        ].join("\\n"),
+        ].join("\n"),
+        _url: request.headers.get("origin") || "",
       };
       const emailResponse = await fetch("https://formsubmit.co/ajax/nfcdigitalid@gmail.com", {
         method: "POST",
@@ -238,7 +241,7 @@ export async function POST(request: Request) {
       console.error("Order notification email failed:", emailError);
     }
 
-    return NextResponse.json({ ok: true, orderNumber, emailSent, emailWarning: emailSent ? undefined : "Your order was saved, but the admin email notification could not be confirmed." }, { status: 201 });
+    return NextResponse.json({ ok: true, orderNumber, emailSent, emailWarning: emailSent ? undefined : "Your order was saved, but FormSubmit did not confirm the notification. Check the FormSubmit activation email and Vercel function logs." , emailError: emailSent ? undefined : emailError }, { status: 201 });
   } catch (error) {
     console.error("Card order API error:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: "Order storage is not configured yet. Please contact the administrator." }, { status: 503 });

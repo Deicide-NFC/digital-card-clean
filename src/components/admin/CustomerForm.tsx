@@ -261,13 +261,13 @@ export function CustomerForm({ mode, initial }: { mode: "create" | "edit"; initi
   const [logo, setLogo] = useState<{ blob: Blob; url: string } | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
   const [removeLogo, setRemoveLogo] = useState(false);
-  type ProductDraft = { name: string; description: string; price: string; imageUrl: string; file: File | null; preview: string };
+  type ProductDraft = { name: string; description: string; price: string; category: string; variantsText: string; imageUrl: string; file: File | null; preview: string };
   const initialProducts = (): ProductDraft[] => {
     try {
       const raw = initial?.menu_items ? JSON.parse(initial.menu_items) : [];
-      if (Array.isArray(raw)) return raw.slice(0, 30).map((x: any) => ({ name: String(x.name || ""), description: String(x.description || ""), price: String(x.price ?? ""), imageUrl: String(x.imageUrl || x.image_url || ""), file: null, preview: String(x.imageUrl || x.image_url || "") }));
+      if (Array.isArray(raw)) return raw.slice(0, 80).map((x: any) => ({ name: String(x.name || ""), description: String(x.description || ""), price: String(x.price ?? ""), category: String(x.category || ""), variantsText: Array.isArray(x.variants) ? x.variants.map((v:any) => `${v.label || v.size || ""}|${v.price ?? ""}`).join("\n") : "", imageUrl: String(x.imageUrl || x.image_url || ""), file: null, preview: String(x.imageUrl || x.image_url || "") }));
     } catch { /* older pipe-separated menus are handled below */ }
-    return (initial?.menu_items || "").split(/\r?\n/).filter(Boolean).slice(0, 30).map((line) => { const [name="", price="", description=""] = line.split("|"); return { name: name.trim(), price: price.trim(), description: description.trim(), imageUrl: "", file: null, preview: "" }; });
+    return (initial?.menu_items || "").split(/\r?\n/).filter(Boolean).slice(0, 80).map((line) => { const [name="", price="", description=""] = line.split("|"); return { name: name.trim(), price: price.trim(), description: description.trim(), category: "", variantsText: "", imageUrl: "", file: null, preview: "" }; });
   };
   const [products, setProducts] = useState<ProductDraft[]>(initialProducts);
 
@@ -421,7 +421,7 @@ export function CustomerForm({ mode, initial }: { mode: "create" | "edit"; initi
     if (logo) fd.set("logo_file", new File([logo.blob], "logo.png", { type: logo.blob.type }));
     if (removePhoto && !photo) fd.set("remove_photo", "1");
     if (removeLogo && !logo) fd.set("remove_logo", "1");
-    fd.set("menu_items", JSON.stringify(products.map((p, formIndex) => ({ name: p.name.trim(), description: p.description.trim(), price: p.price, imageUrl: p.imageUrl, formIndex }))));
+    fd.set("menu_items", JSON.stringify(products.map((p, formIndex) => ({ name: p.name.trim(), description: p.description.trim(), price: p.price, category: p.category.trim(), variants: p.variantsText.split(/\r?\n/).map(line => { const [label, price] = line.split("|"); return { label: (label || "").trim(), price: Number((price || "").replace(/[₱,\s]/g, "")) }; }).filter(v => v.label && Number.isFinite(v.price) && v.price >= 0), imageUrl: p.imageUrl, formIndex }))));
     products.forEach((product, index) => { if (product.file) fd.set(`menu_photo_${index}`, product.file); });
 
     start(async () => {
@@ -621,7 +621,7 @@ export function CustomerForm({ mode, initial }: { mode: "create" | "edit"; initi
 
         {v.profile_type === "business" && (
           <>
-            <Section title="Restaurant menu & ordering" description={`Add up to 30 products. Upload a photo, then enter the name, description and price. ${products.length}/30 product slots used.`}>
+            <Section title="Restaurant menu & ordering" description={`Add up to 80 products. Organize them by category and add size/price options. ${products.length}/80 product slots used.`}>
               <div className="sm:col-span-2 space-y-4">
                 {products.map((product, index) => (
                   <div key={index} className="grid gap-3 rounded-2xl border border-line p-4 sm:grid-cols-[120px_minmax(0,1fr)]">
@@ -636,13 +636,15 @@ export function CustomerForm({ mode, initial }: { mode: "create" | "edit"; initi
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Field label={`Product ${index + 1} name`}><input className={inputCls} maxLength={100} value={product.name} onChange={(e)=>setProducts((old)=>old.map((x,i)=>i===index?{...x,name:e.target.value}:x))} placeholder="Product name" /></Field>
-                      <Field label="Price (₱)"><input className={inputCls} inputMode="decimal" value={product.price} onChange={(e)=>setProducts((old)=>old.map((x,i)=>i===index?{...x,price:e.target.value}:x))} placeholder="180.00" /></Field>
+                      <Field label="Category"><input className={inputCls} maxLength={40} value={product.category} onChange={(e)=>setProducts((old)=>old.map((x,i)=>i===index?{...x,category:e.target.value}:x))} placeholder="Cakes, Breads, Drinks..." /></Field>
+                      <Field label="Base price (₱)"><input className={inputCls} inputMode="decimal" value={product.price} onChange={(e)=>setProducts((old)=>old.map((x,i)=>i===index?{...x,price:e.target.value}:x))} placeholder="259" /></Field>
+                      <div className="sm:col-span-2"><Field label="Size / variant prices" hint="One option per line: Small|259, Large|759. Leave blank for one fixed price."><textarea className={inputCls} rows={3} value={product.variantsText} onChange={(e)=>setProducts((old)=>old.map((x,i)=>i===index?{...x,variantsText:e.target.value}:x))} placeholder={'Small|259\nMedium|459\nLarge|759'} /></Field></div>
                       <div className="sm:col-span-2"><Field label="Short description"><textarea className={inputCls} rows={2} maxLength={240} value={product.description} onChange={(e)=>setProducts((old)=>old.map((x,i)=>i===index?{...x,description:e.target.value}:x))} placeholder="A short description of this product" /></Field></div>
                       <div className="sm:col-span-2 flex justify-end"><button type="button" onClick={()=>setProducts((old)=>old.filter((_,i)=>i!==index))} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4"/> Remove product</button></div>
                     </div>
                   </div>
                 ))}
-                <button type="button" disabled={products.length>=30} onClick={()=>setProducts((old)=>[...old,{name:"",description:"",price:"",imageUrl:"",file:null,preview:""}])} className="w-full rounded-xl border border-dashed border-line px-4 py-3 text-sm font-bold text-brand hover:bg-brand-soft disabled:opacity-50">+ Add product ({products.length}/30)</button>
+                <button type="button" disabled={products.length>=80} onClick={()=>setProducts((old)=>[...old,{name:"",description:"",price:"",category:"",variantsText:"",imageUrl:"",file:null,preview:""}])} className="w-full rounded-xl border border-dashed border-line px-4 py-3 text-sm font-bold text-brand hover:bg-brand-soft disabled:opacity-50">+ Add product ({products.length}/80)</button>
                 <p className="text-xs leading-relaxed text-slate-500">Photos are uploaded when you save. Use clear, well-lit product photos. The Order Now button appears on the public Business ID when at least one valid product is saved.</p>
               </div>
             </Section>
