@@ -153,7 +153,7 @@ export default function CardOrderBuilder() {
             "Review this order in your NFC Digital Card admin dashboard."
           ].join("\n")
         };
-        const emailResponse = await fetch("https://formsubmit.co/ajax/nfcdigitalid@gmail.com", {
+        const emailResponse = await fetch("https://formsubmit.co/ajax/4e229fe18d5b38bb53fde4f2814fc92b", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           body: JSON.stringify(notification)
