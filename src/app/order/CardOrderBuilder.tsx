@@ -120,7 +120,62 @@ export default function CardOrderBuilder() {
       })});
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Could not submit order.");
-      setMessage(`Order submitted: ${data.orderNumber}. Your payment is pending manual verification.${data.emailSent ? " Admin email notification sent." : " WARNING: Admin email notification was not confirmed. The order is saved; please contact the administrator if urgent."}`);
+
+      // Send the notification directly from the visitor's browser. This avoids
+      // FormSubmit rejecting Vercel's server-to-server request with HTTP 403.
+      let emailSent = false;
+      let emailDetail = "";
+      try {
+        const notification = {
+          name: d.fullName,
+          email: customerEmail,
+          _replyto: customerEmail,
+          _subject: `New ${plan === "personal" ? "Personal ID (₱99)" : "Business ID (₱149)"} order – ${d.fullName}`,
+          _template: "table",
+          _url: window.location.href,
+          message: [
+            "A new NFC Digital Card order has been submitted.",
+            `Order number: ${data.orderNumber}`,
+            `Plan: ${plan.toUpperCase()} ID`,
+            `Price: ₱${prices[plan]}`,
+            `Customer name: ${d.fullName}`,
+            `Customer email: ${customerEmail}`,
+            `Payment reference: ${paymentReference}`,
+            `Company / business: ${d.company || d.businessName || "—"}`,
+            `Phone: ${d.phone || "—"}`,
+            `Card email: ${d.email || "—"}`,
+            `Website: ${d.website || "—"}`,
+            `Facebook: ${d.facebook || "—"}`,
+            `Instagram: ${d.instagram || "—"}`,
+            `TikTok: ${d.tiktok || "—"}`,
+            `Design theme: ${d.designTheme || "—"}`,
+            `Submitted at: ${new Date().toISOString()}`,
+            "Review this order in your NFC Digital Card admin dashboard."
+          ].join("\n")
+        };
+        const emailResponse = await fetch("https://formsubmit.co/ajax/nfcdigitalid@gmail.com", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(notification)
+        });
+        const emailText = await emailResponse.text();
+        let emailResult: any = null;
+        try { emailResult = JSON.parse(emailText); } catch { /* retain response text for diagnosis */ }
+        emailSent = emailResponse.ok && !!emailResult && (
+          emailResult.success === "true" || emailResult.success === true || emailResult.success === "yes"
+        );
+        if (!emailSent) {
+          emailDetail = typeof emailResult?.message === "string"
+            ? emailResult.message
+            : `FormSubmit returned HTTP ${emailResponse.status}${emailText ? `: ${emailText.slice(0, 180)}` : ""}`;
+          console.error("Order notification email was not confirmed:", emailDetail);
+        }
+      } catch (emailFailure) {
+        emailDetail = emailFailure instanceof Error ? emailFailure.message : "Email notification failed";
+        console.error("Order notification email failed:", emailDetail);
+      }
+
+      setMessage(`Order submitted: ${data.orderNumber}. Your payment is pending manual verification.${emailSent ? " Admin email notification sent." : " WARNING: Your order is saved, but the admin email notification was not confirmed. Please contact the administrator if urgent."}`);
     } catch (err) { setMessage(err instanceof Error ? err.message : "Could not submit order."); }
     finally { setSubmitting(false); }
   };

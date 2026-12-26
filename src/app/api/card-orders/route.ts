@@ -190,58 +190,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Order storage is not configured yet. Please contact the administrator." }, { status: 503 });
     }
 
-    // Send the admin notification only after the order is safely stored.
-    // Email failure must never discard or invalidate a submitted order.
-    let emailSent = false;
-    let emailError = "";
-    try {
-      const notification = {
-        name: fullName,
-        email: customerEmail,
-        _replyto: customerEmail,
-        _subject: `New ${plan === "personal" ? "Personal ID (₱99)" : "Business ID (₱149)"} order – ${fullName}`,
-        _template: "table",
-        message: [
-          `A new NFC Digital Card order has been submitted.`,
-          `Order number: ${orderNumber}`,
-          `Plan: ${plan.toUpperCase()} ID`,
-          `Price: ₱${expectedPrice}`,
-          `Customer name: ${fullName}`,
-          `Customer email: ${customerEmail}`,
-          `Payment reference: ${paymentReference}`,
-          `Company / business: ${company || "—"}`,
-          `Phone: ${text(design?.phone, 40) || "—"}`,
-          `Card email: ${text(design?.email, 254) || "—"}`,
-          `Website: ${text(design?.website, 500) || "—"}`,
-          `Facebook: ${text(design?.facebook, 500) || "—"}`,
-          `Instagram: ${text(design?.instagram, 500) || "—"}`,
-          `TikTok: ${text(design?.tiktok, 500) || "—"}`,
-          `Design theme: ${text(design?.designTheme, 60) || "—"}`,
-          `Submitted at: ${new Date().toISOString()}`,
-          `Review this order in your NFC Digital Card admin dashboard.`,
-        ].join("\n"),
-        _url: request.headers.get("origin") || "",
-      };
-      const emailResponse = await fetch("https://formsubmit.co/ajax/nfcdigitalid@gmail.com", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(notification),
-        signal: AbortSignal.timeout(10000),
-      });
-      const emailResult = await emailResponse.json().catch(() => null);
-      emailSent = emailResponse.ok && !!emailResult && (
-        emailResult.success === "true" || emailResult.success === true || emailResult.success === "yes"
-      );
-      if (!emailSent) {
-        emailError = typeof emailResult?.message === "string" ? emailResult.message : `FormSubmit returned HTTP ${emailResponse.status}`;
-        console.error("Order notification email was not confirmed:", emailError);
-      }
-    } catch (emailFailure) {
-      emailError = emailFailure instanceof Error ? emailFailure.message : "Email notification failed";
-      console.error("Order notification email failed:", emailError);
-    }
-
-    return NextResponse.json({ ok: true, orderNumber, emailSent, emailWarning: emailSent ? undefined : "Your order was saved, but FormSubmit did not confirm the notification. Check the FormSubmit activation email and Vercel function logs." , emailError: emailSent ? undefined : emailError }, { status: 201 });
+    // Email notification is sent by the customer's browser after the order is safely stored.
+    return NextResponse.json({ ok: true, orderNumber }, { status: 201 });
   } catch (error) {
     console.error("Card order API error:", error instanceof Error ? error.message : "unknown error");
     return NextResponse.json({ error: "Order storage is not configured yet. Please contact the administrator." }, { status: 503 });
