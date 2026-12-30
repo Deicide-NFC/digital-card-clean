@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { updateCardOrderAction } from "@/app/admin/order-actions";
+import { publishOrderAction, updateCardOrderAction } from "@/app/admin/order-actions";
+import { SendCardBox } from "@/components/admin/SendCardBox";
 import { formatDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,9 @@ type CardOrder = {
   customer_email: string;
   payment_reference: string;
   design: Record<string, unknown> | null;
-  payment_status: "pending" | "verified" | "rejected";
+  payment_status: "pending" | "verified" | "rejected" | "free";
+  is_free?: boolean;
+  profile_uuid?: string | null;
   order_status: "pending" | "in_production" | "completed" | "cancelled";
   created_at: string;
 };
@@ -20,7 +23,7 @@ type CardOrder = {
 const selectClass = "rounded-lg border border-line bg-white px-3 py-2 text-sm";
 const labelClass = "mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500";
 
-export default async function OrdersPage({ searchParams }: { searchParams?: { view?: string } }) {
+export default async function OrdersPage({ searchParams }: { searchParams?: { view?: string; problem?: string; skipped?: string; done?: string } }) {
   const db = createAdminClient();
   const { data, error } = await db.from("card_orders").select("*").order("created_at", { ascending: false }).limit(200);
   const allOrders = (data ?? []) as CardOrder[];
@@ -28,8 +31,16 @@ export default async function OrdersPage({ searchParams }: { searchParams?: { vi
   const orders = allOrders.filter(order => view === "all" ? true : view === "completed" ? order.order_status === "completed" : order.order_status !== "completed");
   const pendingPayments = allOrders.filter(o => o.payment_status === "pending").length;
   const completedCount = allOrders.filter(o => o.order_status === "completed").length;
+  const ids = orders.map(o => o.profile_uuid).filter(Boolean) as string[];
+  const { data: published } = ids.length ? await db.from("profiles").select("id, profile_id, full_name").in("id", ids) : { data: [] };
+  const cards = new Map((published ?? []).map(c => [c.id as string, c as { id: string; profile_id: string; full_name: string }]));
+  const problem = searchParams?.problem;
+  const problemText = problem === "unpaid" ? "Mark the payment as Verified and save first, then publish." : problem === "cancelled" ? "This order is cancelled." : problem === "migration" ? "Run the 20261230 database update in Supabase first." : problem;
   return (
     <div className="mx-auto max-w-7xl">
+      {problemText && <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{problemText}</p>}
+      {searchParams?.done && <p role="status" className="mb-4 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">The card is live. Copy the message below and send it to its owner.</p>}
+      {searchParams?.skipped && <p role="status" className="mb-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">The card is live, but these fields were left blank because they weren&apos;t valid: {searchParams.skipped}. Add them with Edit, or ask the owner to use their edit link.</p>}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl font-bold">Orders</h1>
@@ -59,7 +70,7 @@ export default async function OrdersPage({ searchParams }: { searchParams?: { vi
             const fullName = typeof design.fullName === "string" ? design.fullName : "Name not provided";
             const company = typeof design.company === "string" ? design.company : "";
             return (
-              <article key={order.id} className="rounded-2xl border border-line bg-white p-5">
+              <article key={order.id} id={`order-${order.id}`} className="rounded-2xl border border-line bg-white p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
                   <div>
                     <p className="font-display text-lg font-bold">{order.order_number}</p>
@@ -67,7 +78,7 @@ export default async function OrdersPage({ searchParams }: { searchParams?: { vi
                     <p className="text-sm text-slate-500">{order.customer_email}</p>
                   </div>
                   <div className="text-right">
-                    <p className="font-display text-2xl font-bold">₱{order.price_php}</p>
+                    <p className="font-display text-2xl font-bold">{order.is_free ? "FREE" : `₱${order.price_php}`}</p>
                     <p className="text-sm capitalize text-slate-500">{order.plan} ID</p>
                     <p className="mt-1 text-xs text-slate-500">{formatDate(order.created_at)}</p>
                   </div>
@@ -150,15 +161,17 @@ export default async function OrdersPage({ searchParams }: { searchParams?: { vi
                   <input type="hidden" name="id" value={order.id} />
                   <div>
                     <label className={labelClass}>Payment status</label>
-                    <select name="payment_status" defaultValue={order.payment_status} className={selectClass}>
-                      <option value="pending">Pending review</option>
-                      <option value="verified">Verified</option>
-                      <option value="rejected">Rejected</option>
+                    <select key={order.payment_status} name="payment_status" defaultValue={order.payment_status} className={selectClass}>
+                      {order.is_free ? <option value="free">Free</option> : <>
+                        <option value="pending">Pending review</option>
+                        <option value="verified">Verified</option>
+                        <option value="rejected">Rejected</option>
+                      </>}
                     </select>
                   </div>
                   <div>
                     <label className={labelClass}>Order status</label>
-                    <select name="order_status" defaultValue={order.order_status} className={selectClass}>
+                    <select key={order.order_status} name="order_status" defaultValue={order.order_status} className={selectClass}>
                       <option value="pending">Pending</option>
                       <option value="in_production">In production</option>
                       <option value="completed">Completed</option>
@@ -167,6 +180,16 @@ export default async function OrdersPage({ searchParams }: { searchParams?: { vi
                   </div>
                   <button className="rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-dark" type="submit">Save status</button>
                 </form>
+                <div className="mt-4 border-t border-line pt-4">
+                  {order.profile_uuid && cards.get(order.profile_uuid) ? (
+                    <SendCardBox profile={cards.get(order.profile_uuid)!} />
+                  ) : order.order_status === "cancelled" ? null : order.is_free || order.payment_status === "verified" ? (
+                    <form action={publishOrderAction}>
+                      <input type="hidden" name="id" value={order.id} />
+                      <button type="submit" className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700">{order.is_free ? "Approve and publish" : "Publish card"}</button>
+                    </form>
+                  ) : <p className="text-sm text-slate-500">Verify the payment and save to unlock Publish.</p>}
+                </div>
               </article>
             );
           })}

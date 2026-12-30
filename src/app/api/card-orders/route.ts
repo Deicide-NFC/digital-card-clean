@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { saveImage } from "@/lib/card-images";
+import { DAY_SECONDS, isFreeCode, takeLimit, visitorKey } from "@/lib/guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,40 +9,14 @@ export const dynamic = "force-dynamic";
 const MAX_REQUEST_BYTES = 12 * 1024 * 1024;
 
 const MAX_TEXT = 500;
-const ASSET_BUCKET = "profile-assets";
-const MAX_IMAGE_BYTES = 1_500_000;
 
 function text(value: unknown, max = MAX_TEXT): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
 function color(value: unknown, fallback: string): string {
-  const valueText = text(value, 7);
+  const valueText = typeof value === "string" ? value.trim() : "";
   return /^#[0-9a-fA-F]{6}$/.test(valueText) ? valueText : fallback;
-}
-
-async function saveImage(
-  db: ReturnType<typeof createAdminClient>,
-  value: unknown,
-  path: string,
-): Promise<{ url?: string; error?: string }> {
-  if (typeof value !== "string" || !value) return {};
-  const match = value.match(/^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/);
-  if (!match) return { error: "One of the uploaded images is invalid. Please upload the image again." };
-  const mime = match[1];
-  const bytes = Buffer.from(match[2], "base64");
-  if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) {
-    return { error: "An image is too large after optimization. Please choose a smaller image." };
-  }
-  const extension = mime === "image/webp" ? "webp" : mime === "image/png" ? "png" : "jpg";
-  const objectPath = `${path}.${extension}`;
-  const { error } = await db.storage.from(ASSET_BUCKET).upload(objectPath, bytes, {
-    contentType: mime,
-    cacheControl: "31536000",
-    upsert: false,
-  });
-  if (error) return { error: `Could not save an uploaded image: ${error.message}` };
-  return { url: db.storage.from(ASSET_BUCKET).getPublicUrl(objectPath).data.publicUrl };
 }
 
 export async function POST(request: Request) {
@@ -69,9 +45,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid submission." }, { status: 400 });
   }
   const plan = data.plan === "business" ? "business" : data.plan === "personal" ? "personal" : null;
+  const freeCode = text(data.freeCode, 200);
+  const isFree = !!freeCode;
+  if (isFree && !isFreeCode(freeCode)) {
+    return NextResponse.json({ error: "This link is no longer active. Please ask for a new one." }, { status: 403 });
+  }
   const expectedPrice = plan === "personal" ? 99 : plan === "business" ? 149 : null;
+  const price = isFree ? 0 : expectedPrice;
   const customerEmail = text(data.customerEmail, 254);
-  const paymentReference = text(data.paymentReference, 120);
+  const paymentReference = isFree ? "FREE" : text(data.paymentReference, 120);
   const design = data.design && typeof data.design === "object" ? data.design as Record<string, unknown> : null;
   const fullName = text(design?.fullName, 100);
   const company = text(design?.company, 120);
@@ -86,6 +68,23 @@ export async function POST(request: Request) {
   const orderNumber = `NFC-${Date.now().toString(36).toUpperCase()}`;
   try {
     const supabase = createAdminClient();
+
+    // Spam protection. Paid orders still go through if the limiter isn't installed; free ones don't.
+    const visitor = visitorKey(request.headers);
+    const perPerson = await takeLimit(`${isFree ? "free" : "paid"}:${visitor}`, isFree ? 3 : 10, DAY_SECONDS);
+    if (perPerson === false) {
+      return NextResponse.json({ error: "You've reached today's limit. Please try again tomorrow." }, { status: 429 });
+    }
+    if (isFree) {
+      const dailyMax = Number(process.env.FREE_CARDS_PER_DAY) || 20;
+      const total = perPerson === null ? null : await takeLimit("free:all", dailyMax, DAY_SECONDS);
+      if (total === null) {
+        return NextResponse.json({ error: "Free cards aren't set up yet. Please tell the person who sent you this link." }, { status: 503 });
+      }
+      if (!total) {
+        return NextResponse.json({ error: "Today's free cards are all taken. Please try again tomorrow." }, { status: 429 });
+      }
+    }
     const profilePhoto = await saveImage(supabase, design?.profilePhoto, `order-assets/${orderNumber}/profile-photo`);
     if (profilePhoto.error) return NextResponse.json({ error: profilePhoto.error }, { status: 400 });
     const companyLogo = await saveImage(supabase, design?.companyLogo, `order-assets/${orderNumber}/company-logo`);
@@ -178,11 +177,12 @@ export async function POST(request: Request) {
     const { error } = await supabase.from("card_orders").insert({
       order_number: orderNumber,
       plan,
-      price_php: expectedPrice,
+      price_php: price,
+      ...(isFree ? { is_free: true } : {}),
       customer_email: customerEmail,
       payment_reference: paymentReference,
       design: cleanDesign,
-      payment_status: "pending",
+      payment_status: isFree ? "free" : "pending",
       order_status: "pending",
     });
     if (error) {
@@ -209,7 +209,7 @@ export async function POST(request: Request) {
       const details = [
         ["Order number", orderNumber],
         ["Plan", `${plan.toUpperCase()} ID`],
-        ["Price", `₱${expectedPrice}`],
+        ["Price", isFree ? "FREE (your invite link)" : `₱${expectedPrice}`],
         ["Customer name", fullName],
         ["Customer email", customerEmail],
         ["Payment reference", paymentReference],
@@ -224,8 +224,8 @@ export async function POST(request: Request) {
         ["Design theme", text(design?.designTheme, 60) || "—"],
         ["Submitted at", new Date().toISOString()],
       ];
-      const html = `<div style=\"font-family:Arial,sans-serif;color:#222\"><h2>New NFC Digital Card order</h2><p>A new order has been saved and is awaiting manual payment verification.</p><table cellpadding=\"8\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">${details.map(([label, value]) => `<tr><th align=\"left\" style=\"background:#f3f3f3;border:1px solid #ddd\">${escapeHtml(label)}</th><td style=\"border:1px solid #ddd\">${escapeHtml(value)}</td></tr>`).join("")}</table><p>Review this order in your NFC Digital Card admin dashboard.</p></div>`;
-      const plainText = ["New NFC Digital Card order", "A new order has been saved and is awaiting manual payment verification.", ...details.map(([label, value]) => `${label}: ${value}`), "Review this order in your NFC Digital Card admin dashboard."].join("\n");
+      const html = `<div style=\"font-family:Arial,sans-serif;color:#222\"><h2>New NFC Digital Card order</h2><p>A new order has been saved and is ${isFree ? "waiting for your approval" : "awaiting manual payment verification"}.</p><table cellpadding=\"8\" cellspacing=\"0\" style=\"border-collapse:collapse;width:100%\">${details.map(([label, value]) => `<tr><th align=\"left\" style=\"background:#f3f3f3;border:1px solid #ddd\">${escapeHtml(label)}</th><td style=\"border:1px solid #ddd\">${escapeHtml(value)}</td></tr>`).join("")}</table><p>Review this order in your NFC Digital Card admin dashboard.</p></div>`;
+      const plainText = ["New NFC Digital Card order", `A new order has been saved and is ${isFree ? "waiting for your approval" : "awaiting manual payment verification"}.`, ...details.map(([label, value]) => `${label}: ${value}`), "Review this order in your NFC Digital Card admin dashboard."].join("\n");
 
       try {
         const response = await fetch("https://api.resend.com/emails", {
@@ -239,7 +239,7 @@ export async function POST(request: Request) {
             from: emailFrom,
             to: [emailTo],
             reply_to: customerEmail,
-            subject: `New ${plan === "personal" ? "Personal ID (₱99)" : "Business ID (₱149)"} order – ${fullName}`,
+            subject: `New ${isFree ? "FREE " : ""}${plan === "personal" ? "Personal ID" : "Business ID"}${isFree ? " card request" : ` (₱${expectedPrice}) order`} – ${fullName}`,
             html,
             text: plainText,
           }),
@@ -256,6 +256,9 @@ export async function POST(request: Request) {
         console.error("Order notification email failed:", emailError);
       }
     }
+
+    // Invited friends don't need to see admin email diagnostics.
+    if (isFree) return NextResponse.json({ ok: true, orderNumber }, { status: 201 });
 
     return NextResponse.json({
       ok: true,

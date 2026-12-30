@@ -1,3 +1,4 @@
+import { DESIGN_THEME_OPTIONS } from "./theme";
 import type { BackgroundStyle, ButtonStyle, DesignTheme, ProfileType, ThemeMode } from "./types";
 
 export const PROFILE_ID_RE = /^[a-z0-9][a-z0-9_-]{2,29}$/;
@@ -59,10 +60,7 @@ function normalizeUrl(v: string): string | null {
 const THEMES: ThemeMode[] = ["light", "dark", "auto"];
 const BACKGROUNDS: BackgroundStyle[] = ["soft", "gradient", "mesh", "dots"];
 const BUTTONS: ButtonStyle[] = ["rounded", "pill", "square"];
-const DESIGN_THEMES: DesignTheme[] = [
-  "classic", "obsidian-gold", "royal-prestige", "ivory-minimal",
-  "emerald-luxe", "titanium", "artisan-classic",
-];
+const DESIGN_THEMES: DesignTheme[] = DESIGN_THEME_OPTIONS.map((o) => o.value);
 
 /** Server-side validation. This is the source of truth; the browser form is a convenience. */
 export function parseProfileForm(fd: FormData) {

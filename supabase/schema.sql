@@ -62,7 +62,7 @@ create table if not exists public.profiles (
   constraint profiles_profile_type_check
     check (profile_type in ('personal', 'business')),
   constraint profiles_design_theme_check
-    check (design_theme in ('classic', 'obsidian-gold', 'royal-prestige', 'ivory-minimal', 'emerald-luxe', 'titanium', 'artisan-classic')),
+    check (design_theme in ('classic', 'obsidian-gold', 'royal-prestige', 'ivory-minimal', 'emerald-luxe', 'titanium', 'artisan-classic', 'sakura-pink', 'ocean-breeze', 'sunset-glow', 'midnight-neon', 'matcha', 'lavender-soft', 'mocha', 'monochrome')),
   constraint profiles_theme_check
     check (theme in ('light', 'dark', 'auto')),
   constraint profiles_background_check

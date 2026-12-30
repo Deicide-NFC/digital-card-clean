@@ -178,3 +178,21 @@ Customer accounts, customer-facing order tracking, downloadable order summaries,
 - The notification is sent server-to-server through FormSubmit's AJAX endpoint. The customer order remains stored in Supabase even if FormSubmit is unavailable or rejects the submission.
 - Business storefronts now have a separate public route at `/c/<profile_id>/store`. The business profile links to this storefront; it displays the existing profile identity, product/service list, available payment information, contact, location, hours and FAQs. The existing `/order` route remains the order handoff and still prepares a Messenger/Facebook message.
 - This is the first storefront foundation, not the complete business-commerce system. Adaptive business-specific themes, owner dashboards, native checkout, order tracking, inventory/variants, promotions, booking and inquiry management still require separate development and data-model work.
+
+
+## Free cards, one-click publish and edit links
+
+**Setup (once, before deploying this version)**
+
+1. In Supabase > SQL Editor, run `supabase/migrations/20261230_free_cards_publish_edit.sql`.
+2. In Vercel > Settings > Environment Variables, add `FREE_CARD_CODE` (at least 6 characters; letters, numbers, dashes) and optionally `FREE_CARDS_PER_DAY` (default 20).
+3. Redeploy. Check that `NEXT_PUBLIC_SITE_URL` is your real address, because card and edit links use it.
+
+**Using it**
+
+- Send friends `https://your-site/free/<FREE_CARD_CODE>`. No prices or payment fields are shown. To cut off a forwarded link, change the code (or clear it) and redeploy.
+- Admin > Orders: **Approve and publish** (free) or, after marking payment Verified, **Publish card** (paid). Then **Copy message** and paste it into Messenger.
+- Every card page has **Share my card** with its QR code.
+- The edit link lets the owner change their card; changes are live immediately. Anyone holding the link can edit, including payment numbers, so use **Replace edit link** if it leaks. Existing customers can get one from their QR page in the admin.
+
+**Spam limits (per 24 hours):** 3 free cards per network address, 20 free cards in total, 10 paid orders per network address, 30 saves per card. People on the same Wi-Fi share a limit.

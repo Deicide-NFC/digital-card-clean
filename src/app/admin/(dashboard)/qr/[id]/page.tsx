@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CopyButton } from "@/components/admin/CopyButton";
+import { SendCardBox } from "@/components/admin/SendCardBox";
 import { QrPanel } from "@/components/admin/QrPanel";
 import { socialLinks } from "@/lib/links";
 import { siteUrl } from "@/lib/utils";
@@ -68,6 +69,7 @@ export default async function QrDetailPage({
               The QR code and the NFC card use this exact address, so edits to the profile show up on both.
             </p>
           </section>
+          <section className="rounded-2xl border border-line bg-white p-5"><SendCardBox profile={p} /></section>
           {p.status === "disabled" && (
             <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
               This card is disabled. Visitors see an &quot;unavailable&quot; message until you enable it.

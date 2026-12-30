@@ -12,7 +12,15 @@ export type DesignTheme =
   | "ivory-minimal"
   | "emerald-luxe"
   | "titanium"
-  | "artisan-classic";
+  | "artisan-classic"
+  | "sakura-pink"
+  | "ocean-breeze"
+  | "sunset-glow"
+  | "midnight-neon"
+  | "matcha"
+  | "lavender-soft"
+  | "mocha"
+  | "monochrome";
 
 export interface Profile {
   id: string;

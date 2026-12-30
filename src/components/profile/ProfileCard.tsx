@@ -21,7 +21,7 @@ import {
 import type { CSSProperties } from "react";
 import type { Profile } from "@/lib/types";
 import { profileThemeStyle } from "@/lib/theme";
-import { initials } from "@/lib/utils";
+import { initials, profileUrl } from "@/lib/utils";
 import {
   displayWebsite,
   mailHref,
@@ -35,6 +35,7 @@ import {
 import { BRAND_NAME, TAGLINE } from "@/lib/brand";
 import { TrackedLink } from "./TrackedLink";
 import { PaymentSheet } from "./PaymentSheet";
+import { ShareCard } from "./ShareCard";
 import { parsePayments } from "@/lib/payments";
 
 const SOCIAL_ICONS: Record<SocialKey, LucideIcon> = {
@@ -163,6 +164,8 @@ export function ProfileCard({ profile: p, preview = false }: { profile: Profile;
             <UserPlus className="h-5 w-5" aria-hidden />
             Save contact
           </a>
+
+          <ShareCard url={profileUrl(p.profile_id)} name={p.full_name} preview={preview} />
 
           {payments.length > 0 && <PaymentSheet entries={payments} />}
 

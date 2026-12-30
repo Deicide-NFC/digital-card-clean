@@ -17,6 +17,14 @@ export function profileThemeStyle(
     "emerald-luxe": "#45b58b",
     titanium: "#a9b7c8",
     "artisan-classic": "#8d4e2e",
+    "sakura-pink": "#b83264",
+    "ocean-breeze": "#0b6e99",
+    "sunset-glow": "#ff9466",
+    "midnight-neon": "#22d3ee",
+    "matcha": "#55742f",
+    "lavender-soft": "#6d4fc4",
+    "mocha": "#d3a276",
+    "monochrome": "#111111",
   };
   const accent = p.design_theme === "classic" ? p.primary_color : (themeAccents[p.design_theme] ?? p.primary_color);
   return {
@@ -65,4 +73,12 @@ export const DESIGN_THEME_OPTIONS = [
   { value: "emerald-luxe", label: "Emerald Luxe" },
   { value: "titanium", label: "Titanium" },
   { value: "artisan-classic", label: "Artisan Classic" },
+  { value: "sakura-pink", label: "Sakura Pink" },
+  { value: "ocean-breeze", label: "Ocean Breeze" },
+  { value: "sunset-glow", label: "Sunset Glow" },
+  { value: "midnight-neon", label: "Midnight Neon" },
+  { value: "matcha", label: "Matcha" },
+  { value: "lavender-soft", label: "Lavender Soft" },
+  { value: "mocha", label: "Mocha" },
+  { value: "monochrome", label: "Monochrome" },
 ] as const;

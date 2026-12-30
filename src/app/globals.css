@@ -114,3 +114,19 @@ a, button, label { touch-action: manipulation; }
 .pf-design-emerald-luxe .pf-cover { background:linear-gradient(135deg,#1d5a48,#071d19); }
 .pf-design-titanium .pf-cover { background:linear-gradient(135deg,#59636f,#171a1e); }
 .pf-design-artisan-classic .pf-cover { background:linear-gradient(135deg,#c7a27c,#f3e9d8); }
+.pf-design-sakura-pink { --bg:#fdf0f3; --surface:#fffafb; --text:#3d1f2b; --muted:#85596a; --line:rgba(120,30,70,.14); --accent:#b83264; --on-accent:#ffffff; }
+.pf-design-sakura-pink .pf-cover { background:linear-gradient(135deg,#f4b6c8,#fde4ea); }
+.pf-design-ocean-breeze { --bg:#eef7fb; --surface:#ffffff; --text:#0d2b3a; --muted:#4a6b7c; --line:rgba(10,70,100,.14); --accent:#0b6e99; --on-accent:#ffffff; }
+.pf-design-ocean-breeze .pf-cover { background:linear-gradient(135deg,#7cc6e0,#d4eef7); }
+.pf-design-sunset-glow { --bg:#2a1220; --surface:#3b1c2b; --text:#fff1ea; --muted:#e3b7aa; --line:rgba(255,148,102,.26); --accent:#ff9466; --on-accent:#2a1008; }
+.pf-design-sunset-glow .pf-cover { background:linear-gradient(135deg,#ff7a59,#6b2457); }
+.pf-design-midnight-neon { --bg:#070b14; --surface:#111827; --text:#eaf6ff; --muted:#93a9c4; --line:rgba(34,211,238,.28); --accent:#22d3ee; --on-accent:#04141a; }
+.pf-design-midnight-neon .pf-cover { background:linear-gradient(135deg,#3b1d80,#070b14); }
+.pf-design-matcha { --bg:#f1f4e8; --surface:#fbfcf5; --text:#25301a; --muted:#5e6b4c; --line:rgba(60,80,30,.15); --accent:#55742f; --on-accent:#ffffff; }
+.pf-design-matcha .pf-cover { background:linear-gradient(135deg,#b5c98e,#e6edd4); }
+.pf-design-lavender-soft { --bg:#f4f1fc; --surface:#ffffff; --text:#2a2142; --muted:#665b85; --line:rgba(80,55,140,.14); --accent:#6d4fc4; --on-accent:#ffffff; }
+.pf-design-lavender-soft .pf-cover { background:linear-gradient(135deg,#c4b5f0,#e9e3fa); }
+.pf-design-mocha { --bg:#201713; --surface:#2e221c; --text:#f7ece3; --muted:#c9ae9b; --line:rgba(211,162,118,.26); --accent:#d3a276; --on-accent:#24150b; }
+.pf-design-mocha .pf-cover { background:linear-gradient(135deg,#6a4a37,#201713); }
+.pf-design-monochrome { --bg:#ffffff; --surface:#f5f5f5; --text:#111111; --muted:#595959; --line:rgba(0,0,0,.14); --accent:#111111; --on-accent:#ffffff; }
+.pf-design-monochrome .pf-cover { background:linear-gradient(135deg,#d9d9d9,#ffffff); }
